@@ -21,7 +21,6 @@ yarn install
 Copy and fill in `.env`:
 
 ```env
-EXPO_PUBLIC_PROXY_URL=http://<local-ip>:3001
 EXPO_PUBLIC_PROVIDER_URL=http://<local-ip>:3005/
 EXPO_PUBLIC_ENV_NAME=localhost
 ```

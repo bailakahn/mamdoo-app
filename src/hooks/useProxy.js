@@ -1,14 +1,11 @@
 import { useEffect, useRef } from "react";
-import socketIOClient from "socket.io-client";
 import { useNavigation } from "@react-navigation/native";
-import { AppState } from "react-native";
 import useUser from "./useUser";
 import { useStore } from "_store";
 import { useApi } from "_api";
 import types from "../store/types";
 import rideStatuses from "../constants/rideStatuses";
-
-const PROXY_URL = process.env.EXPO_PUBLIC_PROXY_URL;
+import { openRealtimeSocket } from "_utils/realtimeSocket";
 
 const socketEvents = [
   "FOUND_DRIVER",
@@ -31,37 +28,18 @@ export default function useProxy() {
   const user = useUser();
   const getRequest = useApi();
   const socketRef = useRef(null);
-  const appState = useRef(AppState.currentState);
+  const tokenRef = useRef(user.user?.accessToken);
+  tokenRef.current = user.user?.accessToken;
   // Keep a ref to the latest ride state so the socket "connect" closure
   // can read it without going stale (the effect only runs once on mount).
   const rideRef = useRef(ride);
   useEffect(() => { rideRef.current = ride; });
 
-  const handleAppStateChange = (nextAppState) => {
-    if (
-      appState.current.match(/inactive|background/) &&
-      nextAppState === "active" &&
-      socketRef.current &&
-      !socketRef.current.connected
-    ) {
-      socketRef.current.connect();
-    }
-    appState.current = nextAppState;
-  };
-
   useEffect(() => {
-    const socket = socketIOClient(PROXY_URL, {
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 500,
-      reconnectionDelayMax: 3000,
-      timeout: 10000,
-    });
+    const { socket, close } = openRealtimeSocket({ app: "client", getToken: () => tokenRef.current });
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      socket.emit("join", `${user.user.userId}`);
-
       // Re-sync state for any events missed while the socket was disconnected.
       // Skipped on the very first connect (requestId is null) — bootstrapAsync
       // in useRide already handles the cold-start restore.
@@ -192,11 +170,6 @@ export default function useProxy() {
       });
     });
 
-    const subscription = AppState.addEventListener("change", handleAppStateChange);
-
-    return () => {
-      subscription.remove();
-      socket.disconnect();
-    };
+    return close;
   }, []);
 }

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import socketIOClient from "socket.io-client";
-
-const PROXY_URL = process.env.EXPO_PUBLIC_PROXY_URL;
+import { useStore } from "_store";
+import { openRealtimeSocket } from "_utils/realtimeSocket";
 
 // Carpool's own live channel, mirroring usePartnerProxy's socket shape — but a
 // separate connection, not a shared one. usePartnerProxy only exists while the
@@ -14,30 +13,23 @@ const PROXY_URL = process.env.EXPO_PUBLIC_PROXY_URL;
 // call — DayOf only cares about CARPOOL_TRIP_UPDATED when it matches the trip
 // it currently has open.
 export default function useCarpoolProxy({ userId, onTripUpdated, onRiderArrived }) {
+  const { auth } = useStore();
   const socketRef = useRef(null);
+  const tokenRef = useRef(auth.carpoolDriver?.accessToken);
+  tokenRef.current = auth.carpoolDriver?.accessToken;
   const handlers = useRef({ onTripUpdated, onRiderArrived });
   handlers.current = { onTripUpdated, onRiderArrived };
 
   useEffect(() => {
     if (!userId) return;
 
-    const socket = socketIOClient(PROXY_URL, {
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 500,
-      reconnectionDelayMax: 3000,
-      timeout: 10000,
-    });
+    const { socket, close } = openRealtimeSocket({ app: "carpool", getToken: () => tokenRef.current });
     socketRef.current = socket;
-
-    socket.on("connect", () => {
-      socket.emit("join", `${userId}`);
-    });
 
     socket.on("CARPOOL_TRIP_UPDATED", (data) => handlers.current.onTripUpdated?.(data));
     socket.on("DRIVER_RIDER_ARRIVED", (data) => handlers.current.onRiderArrived?.(data));
 
-    return () => socket.disconnect();
+    return close;
   }, [userId]);
 
   // Sends on the open connection; silently dropped while disconnected, since a

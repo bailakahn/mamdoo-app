@@ -205,7 +205,7 @@ PartnerRoutes:
 All HTTP calls go through `src/api/index.js`:
 
 - Provider backend (`EXPO_PUBLIC_PROVIDER_URL`) for auth and data
-- Proxy backend (`EXPO_PUBLIC_PROXY_URL`) for real-time ride operations
+- Live events (rides and carpool) over socket.io, on the same backend as the API (`src/utils/realtimeSocket.js`)
 
 Headers attached automatically:
 - `x-mamdoo-access-token` (JWT)
@@ -234,7 +234,7 @@ Socket.io connects to `mamdoo-proxy`. Key events:
 
 | Variable | Description |
 |---|---|
-| `EXPO_PUBLIC_PROXY_URL` | mamdoo-proxy base URL |
+| `EXPO_PUBLIC_REALTIME_URL` | Optional. Live-connection URL; defaults to `EXPO_PUBLIC_PROVIDER_URL` |
 | `EXPO_PUBLIC_PROVIDER_URL` | mamdoo-provider base URL |
 | `EXPO_PUBLIC_ENV_NAME` | `localhost` / `staging` / `prod` |
 
