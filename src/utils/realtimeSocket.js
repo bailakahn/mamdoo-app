@@ -1,5 +1,5 @@
 import socketIOClient from "socket.io-client";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Application from "expo-application";
 
 // The one way the app opens its live connection, for all four surfaces (rider,
@@ -10,14 +10,14 @@ const REALTIME_URL = process.env.EXPO_PUBLIC_REALTIME_URL || process.env.EXPO_PU
 
 // Refusals that a retry cannot fix. An old version gets the update screen through
 // the settings check; a blocked account is signed out by the API.
-const FINAL_REFUSALS = ["incompatibleAppVersion", "userBlocked"];
+const FINAL_REFUSALS = ["updateRequired", "incompatibleAppVersion", "userBlocked"];
 const RETRY_FIRST_MS = 3000;
 const RETRY_MAX_MS = 30000;
 
 // `getToken` is read on every (re)connection, so a refreshed token is picked up.
 export function openRealtimeSocket({ app, getToken }) {
   const socket = socketIOClient(REALTIME_URL, {
-    auth: (send) => send({ token: getToken(), app, version: Application.nativeApplicationVersion }),
+    auth: (send) => send({ token: getToken(), app, version: Application.nativeApplicationVersion, platform: Platform.OS }),
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 500,

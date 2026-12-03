@@ -22,6 +22,7 @@ jest.mock("socket.io-client", () => {
 
 const mockAppState = new EventEmitter();
 jest.mock("react-native", () => ({
+  Platform: { OS: "android" },
   AppState: {
     addEventListener: (event, handler) => {
       mockAppState.on(event, handler);
@@ -52,7 +53,7 @@ describe("openRealtimeSocket", () => {
     let token = "first";
     const { socket } = openRealtimeSocket({ app: "partner", getToken: () => token });
     expect(socket.url).toBe("https://provider.example/");
-    expect(await authOf(socket)).toEqual({ token: "first", app: "partner", version: "3.0.0" });
+    expect(await authOf(socket)).toEqual({ token: "first", app: "partner", version: "3.0.0", platform: "android" });
     token = "refreshed";
     expect((await authOf(socket)).token).toBe("refreshed");
   });
@@ -95,6 +96,7 @@ describe("openRealtimeSocket", () => {
 
   it("does not retry an old app version or a blocked account", () => {
     const { socket } = openRealtimeSocket({ app: "client", getToken: () => "t" });
+    socket.emit("connect_error", new Error("updateRequired"));
     socket.emit("connect_error", new Error("incompatibleAppVersion"));
     socket.emit("connect_error", new Error("userBlocked"));
     jest.advanceTimersByTime(60000);
