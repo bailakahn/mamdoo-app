@@ -1,4 +1,21 @@
 export default {
+  appUpdate: {
+    requiredTitle: "Update Mamdoo",
+    requiredBody:
+      "This version of the app is no longer supported. Install the new version to continue.",
+    keepAccount: "Your account is kept",
+    keepAccountHint: "No need to sign in again after the update.",
+    quick: "Quick and free",
+    quickHint: "Just a moment on %{store}.",
+    installed: "Installed version: %{version}",
+    button: "Update",
+    storeFailed: "Could not open %{store}. Open it and search for \"Mamdoo\".",
+    softTitle: "New version available",
+    softBody: "Update to get the latest improvements.",
+    later: "Later",
+    storeAndroid: "Google Play",
+    storeIos: "the App Store",
+  },
   main: {
     iAmAClient: "I am a client",
     bookABike: "Book a bike",

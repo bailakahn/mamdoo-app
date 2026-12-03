@@ -45,6 +45,9 @@ export default function mainActions(state, dispatch) {
         settings,
       });
     },
+    setUpdateRequired: (updateRequired) => {
+      dispatch({ type: types.SET_UPDATE_REQUIRED, updateRequired });
+    },
     setAuthCabTypes: (cabTypes) => {
       dispatch({
         type: types.SET_AUTH_CAB_TYPES,

@@ -1,4 +1,21 @@
 export default {
+  appUpdate: {
+    requiredTitle: "Mettez à jour Mamdoo",
+    requiredBody:
+      "Cette version de l'application n'est plus prise en charge. Installez la nouvelle version pour continuer.",
+    keepAccount: "Votre compte est conservé",
+    keepAccountHint: "Pas besoin de vous reconnecter après la mise à jour.",
+    quick: "Rapide et gratuit",
+    quickHint: "Quelques instants depuis %{store}.",
+    installed: "Version installée : %{version}",
+    button: "Mettre à jour",
+    storeFailed: "Impossible d'ouvrir %{store}. Ouvrez-le et cherchez « Mamdoo ».",
+    softTitle: "Nouvelle version disponible",
+    softBody: "Mettez à jour pour profiter des dernières améliorations.",
+    later: "Plus tard",
+    storeAndroid: "Google Play",
+    storeIos: "l'App Store",
+  },
   main: {
     iAmAClient: "Client",
     bookABike: "Commander une moto",

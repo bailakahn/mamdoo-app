@@ -8,11 +8,12 @@ import { t } from "_utils/lang"; // without this line it didn't work
 const PROVIDER_URL = process.env.EXPO_PUBLIC_PROVIDER_URL;
 
 var alertShown = false;
+const UPDATE_REQUIRED_CODES = ["errors.updateRequired", "errors.incompatibleAppVersion"];
 export function useApi() {
   const {
     main: { app },
     auth: { user = {}, partner = {}, carpoolDriver = {} },
-    actions: { removeUser, removePartner, removeCarpoolDriver },
+    actions: { removeUser, removePartner, removeCarpoolDriver, setUpdateRequired },
   } = useStore();
 
   // Keyed by surface rather than a client/not-client split, so a third (or
@@ -63,12 +64,11 @@ export function useApi() {
       }))
       .then(({ status, data }) => {
         if (status !== 200) {
-          if (
-            [
-              "errors.userBlocked",
-              "errors.noUser",
-              "errors.incompatibleAppVersion",
-            ].includes(data.code) &&
+          // An old version keeps its session: the update screen takes over instead.
+          if (status === 426 || UPDATE_REQUIRED_CODES.includes(data?.code)) {
+            setUpdateRequired(true);
+          } else if (
+            ["errors.userBlocked", "errors.noUser"].includes(data.code) &&
             !alertShown
           ) {
             Alert.alert(

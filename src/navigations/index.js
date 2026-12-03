@@ -13,7 +13,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { useStore } from "_store";
-import { useApp, useTheme, useMonitoring } from "_hooks";
+import { useApp, useAppUpdate, useTheme, useMonitoring } from "_hooks";
 import { setScreen } from "_utils/crashLog";
 import _ from "lodash";
 import { Colors } from "_styles";
@@ -26,8 +26,7 @@ import { LoadingV2 } from "_atoms";
 import LocationDisclosure from "_components/organisms/LocationDisclosure";
 import MaintenanceMode from "_organisms/MaintenanceMode";
 import ForceUpdate from "_organisms/ForceUpdate";
-import * as Application from "expo-application";
-import compareVersions from "../utils/helpers/compareVersions";
+import UpdateBanner from "_organisms/UpdateBanner";
 
 MaterialCommunityIcons.loadFont("home", { family: "material-community" });
 MaterialCommunityIcons.loadFont("account-settings", {
@@ -60,6 +59,7 @@ export default function NavigationRoot({ mode }) {
   const mamdooTheme = useTheme();
 
   const { app, appLoaded, settings, actions } = useApp();
+  const appUpdate = useAppUpdate();
   useMonitoring();
 
   const {
@@ -121,14 +121,17 @@ export default function NavigationRoot({ mode }) {
   )
     return null;
 
-  if (
-    compareVersions(
-      Application.nativeApplicationVersion,
-      settings?.minimumCompatibleVersion
-    ) === -1 &&
-    settings?.showUpdateScreen
-  )
-    return <ForceUpdate />;
+  if (appUpdate.blocking)
+    return (
+      <PaperProvider theme={{ ...theme }}>
+        <StatusBar style={mamdooTheme.isDarkMode ? "light" : "dark"} />
+        <ForceUpdate
+          installed={appUpdate.installed}
+          updating={appUpdate.updating}
+          onUpdate={appUpdate.actions.update}
+        />
+      </PaperProvider>
+    );
 
   if (settings?.maintenanceMode?.active)
     return (
@@ -175,6 +178,12 @@ export default function NavigationRoot({ mode }) {
           <PartnerRoutes />
         )}
       </NavigationContainer>
+      <UpdateBanner
+        visible={appUpdate.softPrompt}
+        updating={appUpdate.updating}
+        onUpdate={appUpdate.actions.update}
+        onLater={appUpdate.actions.dismissSoftPrompt}
+      />
     </PaperProvider>
   );
 }

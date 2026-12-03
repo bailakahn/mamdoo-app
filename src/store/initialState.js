@@ -62,6 +62,8 @@ export default {
     app: null,
     appLoaded: false,
     settings: {},
+    // Set when the backend refuses this app version (errors.updateRequired).
+    updateRequired: false,
     isDarkMode: false,
     themeLoaded: false,
     darkModeLoaded: false,
