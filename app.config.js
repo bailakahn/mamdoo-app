@@ -1,4 +1,5 @@
 import "dotenv/config";
+import critical from "./ota/critical.json";
 
 const getBundleId = (delimiter = "-") => {
   if (process.env.EXPO_PUBLIC_ENV_NAME === "production") {
@@ -82,6 +83,9 @@ module.exports = ({ config }) => ({
     },
   },
   extra: {
+    // Raised by `yarn eas-update --critical`: a phone running a lower number
+    // installs that update right away (src/hooks/useOtaUpdate.js).
+    criticalIndex: critical.criticalIndex,
     eas: {
       projectId: "d5f35f0a-c9a3-4205-b081-4273e1801997",
     },
@@ -89,7 +93,10 @@ module.exports = ({ config }) => ({
   updates: {
     url: "https://u.expo.dev/d5f35f0a-c9a3-4205-b081-4273e1801997",
   },
+  // An over-the-air update only reaches store builds with the same version, so
+  // every store build bumps "version" in app.json. scripts/ota.js refuses to
+  // publish when native code changed without that bump.
   runtimeVersion: {
-    policy: "sdkVersion",
+    policy: "appVersion",
   },
 });

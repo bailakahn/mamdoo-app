@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import { otaHeaders } from "_utils/otaUpdate";
 
 const ENV_NAME = process.env.EXPO_PUBLIC_ENV_NAME;
 const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -15,6 +16,7 @@ export const initMonitoring = () => {
     sendDefaultPii: false,
     tracesSampleRate: 0,
   });
+  Sentry.setTag("ota_update", otaHeaders()["x-update-id"] || "none");
 };
 
 export const setMonitoringUser = ({ userId, surface }) => {

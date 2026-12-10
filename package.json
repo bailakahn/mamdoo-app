@@ -8,7 +8,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "eject": "expo eject",
-    "eas-update": "export ENV_NAME=\"production\" && export PROVIDER_URL=\"https://prod-mamdoo-provider.herokuapp.com/\" && eas update --branch production"
+    "eas-update": "node scripts/ota.js publish",
+    "ota:record": "node scripts/ota.js record"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

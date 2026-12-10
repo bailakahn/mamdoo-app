@@ -13,7 +13,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { useStore } from "_store";
-import { useApp, useAppUpdate, useTheme, useMonitoring } from "_hooks";
+import { useApp, useAppUpdate, useOtaUpdate, useTheme, useMonitoring } from "_hooks";
 import { setScreen } from "_utils/crashLog";
 import _ from "lodash";
 import { Colors } from "_styles";
@@ -60,6 +60,7 @@ export default function NavigationRoot({ mode }) {
 
   const { app, appLoaded, settings, actions } = useApp();
   const appUpdate = useAppUpdate();
+  const ota = useOtaUpdate();
   useMonitoring();
 
   const {
@@ -88,10 +89,10 @@ export default function NavigationRoot({ mode }) {
 
   // Hide the OS splash screen once all startup gates are satisfied.
   useEffect(() => {
-    if (appLoaded && mamdooTheme.darkModeLoaded && backgroundPermissionReady && !_.isEmpty(settings)) {
+    if (appLoaded && mamdooTheme.darkModeLoaded && backgroundPermissionReady && !_.isEmpty(settings) && ota.launchChecked) {
       SplashScreen.hideAsync();
     }
-  }, [appLoaded, mamdooTheme.darkModeLoaded, backgroundPermissionReady, settings]);
+  }, [appLoaded, mamdooTheme.darkModeLoaded, backgroundPermissionReady, settings, ota.launchChecked]);
 
   // console.log({ backgroundPermission, app });
   // const [ready, setIsReady] = useState(false);

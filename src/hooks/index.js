@@ -3,6 +3,7 @@ export { default as useProxy } from "./useProxy";
 export { default as usePartnerProxy } from "./usePartnerProxy";
 export { default as useApp } from "./useApp";
 export { default as useAppUpdate } from "./useAppUpdate";
+export { default as useOtaUpdate } from "./useOtaUpdate";
 export { default as useLocation } from "./useLocation";
 export { default as useRequest } from "./useRequest";
 export { default as useRide } from "./useRide";
