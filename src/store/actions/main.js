@@ -45,6 +45,10 @@ export default function mainActions(state, dispatch) {
         settings,
       });
     },
+    // The backend answered errors.maintenance: show the maintenance screen.
+    setMaintenance: (message) => {
+      dispatch({ type: types.SET_MAINTENANCE, message });
+    },
     setUpdateRequired: (updateRequired) => {
       dispatch({ type: types.SET_UPDATE_REQUIRED, updateRequired });
     },

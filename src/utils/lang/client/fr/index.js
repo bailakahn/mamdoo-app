@@ -64,6 +64,8 @@ export default {
     onboardingGetStarted: "Commencer",
   },
   errors: {
+    maintenance: "Mamdoo est en maintenance pour quelques minutes. L'application se reconnecte toute seule.",
+    serverUnreachable: "Impossible de joindre Mamdoo. Vérifiez votre connexion, nous réessayons automatiquement.",
     codeTooManyAttempts: "Trop de codes incorrects. Demandez un nouveau code.",
     crashErrorTitle: "Oops, Quelque chose s'est mal passé",
     crashErrorBody: `L'application a rencontré un problème et n'a pas pu Continuez. Veuillez nous excuser pour tout problème que cela a pu causer! Appuyez sur le bouton ci-dessous pour redémarrez l'application. S'il vous plaît contactez-nous si ce problème persiste.`,

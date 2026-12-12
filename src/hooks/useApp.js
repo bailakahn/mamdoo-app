@@ -5,6 +5,9 @@ import { useStore } from "_store";
 import { useApi } from "_api";
 import { t } from "_utils/lang";
 
+const SETTINGS_RETRY_MS = 60 * 1000;
+let settingsRetry = null;
+
 export default function useApp() {
   const getRequest = useApi();
 
@@ -26,21 +29,35 @@ export default function useApp() {
     }
   }, []);
 
+  // Settings gate the whole app (the root renders nothing without them). When
+  // the backend can't be reached or is in maintenance, the app falls back to the
+  // last settings it saved and shows the maintenance screen, then tries again
+  // every minute. Before, a failure left the screen blank.
   const getSettings = async () => {
+    clearTimeout(settingsRetry);
+    let failure = null;
     const result = await getRequest({
       method: "GET",
       endpoint: "app/getsettings",
     }).catch((err) => {
-      setSettings({ error: true });
+      failure = err || new Error("settings");
       console.log(err);
     });
 
-    if (result && !result.error) {
+    if (!failure && result && !result.error) {
       AsyncStorage.setItem("@mamdoo-settings", JSON.stringify(result));
+      setSettings(result);
+      return result;
     }
-    setSettings(result);
 
-    return result;
+    const saved = await AsyncStorage.getItem("@mamdoo-settings")
+      .then((raw) => (raw ? JSON.parse(raw) : null))
+      .catch(() => null);
+    const message =
+      failure?.code === "errors.maintenance" ? t("errors.maintenance") : t("errors.serverUnreachable");
+    setSettings({ ...(saved || {}), maintenanceMode: { active: true, message } });
+    settingsRetry = setTimeout(getSettings, SETTINGS_RETRY_MS);
+    return null;
   };
 
   const getCabTypes = async () => {

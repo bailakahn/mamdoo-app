@@ -14,7 +14,7 @@ export function useApi() {
   const {
     main: { app },
     auth: { user = {}, partner = {}, carpoolDriver = {} },
-    actions: { removeUser, removePartner, removeCarpoolDriver, setUpdateRequired },
+    actions: { removeUser, removePartner, removeCarpoolDriver, setUpdateRequired, setMaintenance },
   } = useStore();
 
   // Keyed by surface rather than a client/not-client split, so a third (or
@@ -69,6 +69,9 @@ export function useApi() {
           // An old version keeps its session: the update screen takes over instead.
           if (status === 426 || UPDATE_REQUIRED_CODES.includes(data?.code)) {
             setUpdateRequired(true);
+          } else if (data?.code === "errors.maintenance") {
+            // Never a sign-out: the maintenance screen takes over and retries.
+            setMaintenance(t("errors.maintenance"));
           } else if (
             ["errors.userBlocked", "errors.noUser"].includes(data.code) &&
             !alertShown

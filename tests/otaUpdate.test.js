@@ -98,7 +98,7 @@ describe("publish guards", () => {
     const eas = require("../eas.json");
     const { channel, env } = profileEnv(eas, "production");
     expect(channel).toBe("production");
-    expect(env.EXPO_PUBLIC_PROVIDER_URL).toBe("https://prod-mamdoo-provider.herokuapp.com/");
+    expect(env.EXPO_PUBLIC_PROVIDER_URL).toBe("https://api.mamdoo.com/");
     expect(() => profileEnv(eas, "development")).toThrow();
   });
 

@@ -62,6 +62,8 @@ export default {
     onboardingGetStarted: "Get Started",
   },
   errors: {
+    maintenance: "Mamdoo is under maintenance for a few minutes. The app will reconnect by itself.",
+    serverUnreachable: "Can't reach Mamdoo. Check your connection, we keep trying automatically.",
     codeTooManyAttempts: "Too many wrong codes. Ask for a new code.",
     crashErrorTitle: "Oops, Something Went Wrong",
     crashErrorBody: `The app ran into a problem and could not

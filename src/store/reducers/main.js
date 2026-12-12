@@ -21,6 +21,14 @@ export default (state = main, action) => {
         ...state,
         settings: action.settings,
       };
+    case types.SET_MAINTENANCE:
+      return {
+        ...state,
+        settings: {
+          ...(state.settings || {}),
+          maintenanceMode: { active: true, message: action.message },
+        },
+      };
     case types.SET_UPDATE_REQUIRED:
       return {
         ...state,

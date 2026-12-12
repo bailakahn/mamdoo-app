@@ -166,6 +166,8 @@ export default {
       "By tapping 'Accept', you agree to provide these documents for verification. You may decline, but this will prevent you from completing your Mamdoo driver registration.",
   },
   errors: {
+    maintenance: "Mamdoo is under maintenance for a few minutes. The app will reconnect by itself.",
+    serverUnreachable: "Can't reach Mamdoo. Check your connection, we keep trying automatically.",
     codeTooManyAttempts: "Too many wrong codes. Ask for a new code.",
     codeInvalid: "This code is not correct. Check the latest SMS you received.",
     codeUsed: "This code has already been used. Ask for a new one.",

@@ -23,7 +23,7 @@
       "environment": "preview",
       "env": {
         "EXPO_PUBLIC_ENV_NAME": "staging",
-        "EXPO_PUBLIC_PROVIDER_URL": "https://staging-mamdoo-provider.herokuapp.com/",
+        "EXPO_PUBLIC_PROVIDER_URL": "https://staging-api.mamdoo.com/",
         "SERVICE_ACCOUNT_KEY": "credentials/staging.json",
         "EXPO_PUBLIC_SENTRY_DSN": "https://6c6eb61471e3e30814679c0309393907@o4504817287954432.ingest.us.sentry.io/4512212782874624"
       },
@@ -38,7 +38,7 @@
       "environment": "production",
       "env": {
         "EXPO_PUBLIC_ENV_NAME": "production",
-        "EXPO_PUBLIC_PROVIDER_URL": "https://prod-mamdoo-provider.herokuapp.com/",
+        "EXPO_PUBLIC_PROVIDER_URL": "https://api.mamdoo.com/",
         "EXPO_PUBLIC_SENTRY_DSN": "https://fb99b7d6eb909694b4eeb64027266c79@o4504817287954432.ingest.us.sentry.io/4512212791721984"
       },
       "autoIncrement": true

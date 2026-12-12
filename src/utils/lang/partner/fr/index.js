@@ -169,6 +169,8 @@ export default {
       "En appuyant sur 'Accepter', vous acceptez de fournir ces documents pour vérification. Vous pouvez refuser, mais cela vous empêchera de finaliser votre inscription en tant que conducteur Mamdoo.",
   },
   errors: {
+    maintenance: "Mamdoo est en maintenance pour quelques minutes. L'application se reconnecte toute seule.",
+    serverUnreachable: "Impossible de joindre Mamdoo. Vérifiez votre connexion, nous réessayons automatiquement.",
     codeTooManyAttempts: "Trop de codes incorrects. Demandez un nouveau code.",
     codeInvalid: "Ce code n'est pas correct. Vérifiez le dernier SMS reçu.",
     codeUsed: "Ce code a déjà été utilisé. Demandez-en un nouveau.",
