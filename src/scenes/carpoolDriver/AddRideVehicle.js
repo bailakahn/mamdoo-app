@@ -1,12 +1,12 @@
-import React, { useState } from "react";
-import { View, ScrollView, StyleSheet } from "react-native";
-import { Text, useTheme, TextInput as PaperInput } from "react-native-paper";
-import { Picker } from "@react-native-picker/picker";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useState, useRef } from "react";
+import { StyleSheet } from "react-native";
+import { Text, useTheme } from "react-native-paper";
 import { Button } from "_atoms";
-import { StepHeader } from "_molecules";
-import { useApi } from "_api";
+import { StepHeader, FormField, ChoiceChips } from "_molecules";
+import { FormScreen, footerButtonProps } from "_organisms";
 import { useApp } from "_hooks";
+import { useCarpool } from "_hooks/carpoolDriver";
+import { Spacing, Typography } from "_styles";
 import { t2, lang } from "_utils/lang";
 
 // The reverse direction of covoiturage signup: a carpool driver registering the
@@ -15,95 +15,79 @@ import { t2, lang } from "_utils/lang";
 // approval and going online, both entirely separate from this screen.
 export default function CarpoolAddRideVehicle({ navigation }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const getRequest = useApi();
   const app = useApp();
+  const carpool = useCarpool();
 
   const [cabTypeId, setCabTypeId] = useState(app.cabTypes?.[0]?._id || null);
   const [model, setModel] = useState("");
   const [licensePlate, setLicensePlate] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const plateRef = useRef(null);
 
-  const canSubmit = !!cabTypeId && model.length > 0 && licensePlate.length > 0;
+  const canSubmit = !!cabTypeId && model.trim().length > 0 && licensePlate.trim().length > 0;
 
   const onSubmit = async () => {
-    setError(null);
+    if (!canSubmit || busy) return;
     setBusy(true);
-    const result = await getRequest({
-      method: "POST",
-      endpoint: "drivers/addCab",
-      params: { model, licensePlate, cabTypeId },
-    }).catch((err) => ({ error: err }));
+    const result = await carpool.actions.addRideVehicle({
+      model: model.trim(),
+      licensePlate: licensePlate.trim(),
+      cabTypeId,
+    });
     setBusy(false);
-
     if (result?.success) navigation.goBack();
-    else setError(t2("carpoolDriver.errorGeneric"));
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StepHeader
-        title={t2("carpoolDriver.addRideVehicle")}
-        subtitle={t2("carpoolDriver.addRideVehicleSubtitle")}
-        onBack={() => navigation.goBack()}
-      />
-
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom + 24, 32) }]}
-      >
-        <Text style={[styles.pickerLabel, { color: colors.placeholder }]}>
-          {t2("carpoolDriver.vehicleType")}
-        </Text>
-        <View style={[styles.pickerWrap, { borderColor: colors.border }]}>
-          <Picker selectedValue={cabTypeId} onValueChange={setCabTypeId}>
-            {(app.cabTypes || []).map(({ _id, description }) => (
-              <Picker.Item key={_id} label={description?.[lang] || description?.fr} value={_id} />
-            ))}
-          </Picker>
-        </View>
-
-        <PaperInput
-          mode="outlined"
-          label={t2("carpoolDriver.carModel")}
-          value={model}
-          onChangeText={setModel}
-          style={styles.input}
+    <FormScreen
+      header={
+        <StepHeader
+          title={t2("carpoolDriver.addRideVehicle")}
+          subtitle={t2("carpoolDriver.addRideVehicleSubtitle")}
+          onBack={() => navigation.goBack()}
         />
-        <PaperInput
-          mode="outlined"
-          label={t2("carpoolDriver.carPlate")}
-          value={licensePlate}
-          onChangeText={setLicensePlate}
-          autoCapitalize="characters"
-          style={styles.input}
-        />
-
-        {!!error && (
-          <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
-        )}
-
-        <Button
-          mode="contained"
-          onPress={onSubmit}
-          disabled={!canSubmit}
-          loading={busy}
-          style={styles.button}
-        >
+      }
+      footer={
+        <Button {...footerButtonProps} onPress={onSubmit} disabled={!canSubmit || busy} loading={busy}>
           {t2("carpoolDriver.continue")}
         </Button>
-      </ScrollView>
-    </View>
+      }
+    >
+      <Text style={[styles.label, { color: colors.text }]}>{t2("carpoolDriver.vehicleType")}</Text>
+      <ChoiceChips
+        wrap
+        value={cabTypeId}
+        onChange={setCabTypeId}
+        options={(app.cabTypes || []).map(({ _id, description }) => ({
+          value: _id,
+          label: description?.[lang] || description?.fr,
+        }))}
+      />
+
+      <FormField
+        label={t2("carpoolDriver.carModel")}
+        value={model}
+        onChangeText={setModel}
+        autoCapitalize="words"
+        returnKeyType="next"
+        onSubmitEditing={() => plateRef.current?.focus()}
+        style={styles.firstField}
+      />
+      <FormField
+        ref={plateRef}
+        label={t2("carpoolDriver.carPlate")}
+        value={licensePlate}
+        onChangeText={setLicensePlate}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        returnKeyType="done"
+        onSubmitEditing={onSubmit}
+      />
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  body: { paddingHorizontal: 20 },
-  pickerLabel: { fontSize: 13, marginBottom: 4, marginTop: 8 },
-  pickerWrap: { borderWidth: 1, borderRadius: 12, marginBottom: 16, overflow: "hidden" },
-  input: { marginBottom: 4 },
-  error: { fontSize: 13, marginTop: 6 },
-  button: { marginTop: 20 },
+  label: { ...Typography.text.secondary, fontWeight: "600", marginBottom: Spacing.space.sm },
+  firstField: { marginTop: Spacing.layout.sectionGap },
 });

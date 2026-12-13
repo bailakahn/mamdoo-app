@@ -10,7 +10,6 @@ export default function useCarpool() {
 
   const {
     carpool: {
-      mode,
       corridors,
       kaloumRoads,
       corridorsLoaded,
@@ -21,7 +20,6 @@ export default function useCarpool() {
       isLoading,
     },
     actions: {
-      setCarpoolMode,
       setCarpoolCorridors,
       setCarpoolSearch,
       resetCarpoolSearch,
@@ -30,6 +28,23 @@ export default function useCarpool() {
       setCarpoolLoading,
     },
   } = useStore();
+
+  // Pilot access: "approved" opens covoiturage, anything else shows the waitlist.
+  // A network failure counts as approved so an outage never hides bookings; the
+  // server still refuses every request from someone not let in.
+  const loadAccess = async () => {
+    const result = await getRequest({ method: "GET", endpoint: "carpool/getAccess" }).catch(() => null);
+    return result?.success ? result.status : "approved";
+  };
+
+  const joinWaitlist = async () => {
+    const result = await getRequest({ method: "POST", endpoint: "carpool/joinWaitlist" }).catch(() => null);
+    if (!result?.success) {
+      Alert.alert("", t("carpool.errorGeneric"));
+      return null;
+    }
+    return result.status;
+  };
 
   // Corridors and their stops change rarely, so they are fetched once per session
   // and reused across the picker screens — the flow stays responsive on a poor
@@ -72,7 +87,13 @@ export default function useCarpool() {
     return result?.trips || [];
   };
 
-  const bookTrip = async (trip) => {
+  // Mamdoo credit the rider can put towards a booking.
+  const loadCredit = async () => {
+    const result = await getRequest({ method: "GET", endpoint: "user/getWallet" }).catch(() => null);
+    return result?.success ? result.balanceGnf : 0;
+  };
+
+  const bookTrip = async (trip, { useCredit = false } = {}) => {
     setCarpoolLoading(true);
     const result = await getRequest({
       method: "POST",
@@ -81,6 +102,7 @@ export default function useCarpool() {
         tripId: trip.tripId,
         boardStopId: search.boardStop._id,
         exitStopId: search.exitStop._id,
+        ...(useCredit && { useCredit: true }),
       },
     }).catch((err) => ({ error: err }));
     setCarpoolLoading(false);
@@ -111,6 +133,35 @@ export default function useCarpool() {
       endpoint: "carpool/getTrip",
       params: { tripId },
     }).catch(() => null);
+
+  // Ratings owed after trips. submitRating resolves to the server result, or
+  // { success: false } on a network error, so the screen can say it failed.
+  const loadPendingRatings = async () => {
+    const result = await getRequest({ method: "GET", endpoint: "carpool/getPendingRatings" }).catch(() => null);
+    return result?.success ? result.pending || [] : null;
+  };
+
+  const submitRating = async ({ tripId, rateeId, score, note }) =>
+    getRequest({
+      method: "POST",
+      endpoint: "carpool/submitRating",
+      params: { tripId, rateeId, score, note: note?.trim() || null },
+    }).catch((err) => ({ success: false, error: err }));
+
+  // Disputes resolve to the server result, or { success: false, error } offline,
+  // so the screen can always tell the rider what happened.
+  const raiseDispute = async ({ type, tripId, bookingId, note }) =>
+    getRequest({
+      method: "POST",
+      endpoint: "carpool/raiseDispute",
+      params: { type, tripId, bookingId, note: note?.trim() || null },
+    }).catch((err) => ({ success: false, error: err }));
+
+  const appealDispute = async (disputeId) =>
+    getRequest({ method: "POST", endpoint: "carpool/appealDispute", params: { disputeId } }).catch((err) => ({
+      success: false,
+      error: err,
+    }));
 
   const getTripEvents = async (tripId) =>
     getRequest({
@@ -218,7 +269,6 @@ export default function useCarpool() {
     });
 
   return {
-    mode,
     corridors,
     kaloumRoads,
     corridorsLoaded,
@@ -228,7 +278,13 @@ export default function useCarpool() {
     bookings,
     isLoading,
     actions: {
-      setCarpoolMode,
+      raiseDispute,
+      appealDispute,
+      loadPendingRatings,
+      submitRating,
+      loadAccess,
+      joinWaitlist,
+      loadCredit,
       loadCorridors,
       selectCorridor,
       selectDirection,

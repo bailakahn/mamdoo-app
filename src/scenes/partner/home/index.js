@@ -25,6 +25,7 @@ import {
 import Icon from "@expo/vector-icons/MaterialIcons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { t2 } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
 import { darkMapStyle } from "_styles/mapStyles";
 import {
   usePartner,
@@ -928,6 +929,12 @@ export default function HomeScene() {
               onPress={() => navigate("RidesHistory")}
               colors={colors}
             />
+            <DrawerItem
+              icon="gift-outline"
+              label={t2("referral.menu")}
+              onPress={() => navigate("Referral")}
+              colors={colors}
+            />
 
             {/* Covoiturage is its own surface now, chosen at the role screen
                 (src/index.js) rather than reached from inside the ride driver
@@ -956,9 +963,9 @@ export default function HomeScene() {
             <Divider style={{ marginVertical: 4 }} />
 
             <DrawerItem
-              icon="account-switch"
-              label={t2("account.switchToClient")}
-              onPress={() => { closeDrawer(); app.actions.setApp("client"); }}
+              icon="swap-horizontal"
+              label={t2("account.changeApp")}
+              onPress={() => { closeDrawer(); app.actions.removeApp(); }}
               colors={colors}
             />
 
@@ -967,7 +974,7 @@ export default function HomeScene() {
             <DrawerItem
               icon="exit-to-app"
               label={t2("account.logout")}
-              onPress={() => { closeDrawer(); partner.actions.logout(); }}
+              onPress={() => { closeDrawer(); confirmLogout(t2, partner.actions.logout); }}
               colors={colors}
               destructive
             />

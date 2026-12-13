@@ -11,7 +11,9 @@ import { v4 as uuidv4 } from "uuid";
 // Minimum time (ms) between client location pushes while searching/waiting
 const CLIENT_SEARCH_THROTTLE_MS = 20_000;
 
-export default function useLocation() {
+// trackSearch: only the rider home passes true. The hook is used in several places
+// at once; each copy used to start its own GPS watch while a ride was searched.
+export default function useLocation({ trackSearch = false } = {}) {
   const [location, setLocation] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -69,7 +71,7 @@ export default function useLocation() {
   // push their location every 20s / 30m so dispatch uses a fresh position.
   // Stops the moment a driver is confirmed (step 4+).
   useEffect(() => {
-    const isSearching = rideStep === 2 || rideStep === 3;
+    const isSearching = trackSearch && (rideStep === 2 || rideStep === 3);
 
     if (!isSearching || !status?.granted) {
       if (searchLocationSubRef.current) {
@@ -109,7 +111,7 @@ export default function useLocation() {
         searchLocationSubRef.current = null;
       }
     };
-  }, [rideStep, status?.granted]);
+  }, [rideStep, status?.granted, trackSearch]);
 
   const getCurrentPosition = async () => {
     const last = await Location.getLastKnownPositionAsync({ maxAge: 120000 });

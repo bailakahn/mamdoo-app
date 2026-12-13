@@ -9,8 +9,9 @@ import {
   RidesHistoryScene,
   FeedbackScene,
   RideDetailScene,
+  WalletScene,
 } from "_scenes/client";
-import { EmergencyContactsScreen } from "_organisms";
+import { EmergencyContactsScreen, ReferralScreen } from "_organisms";
 
 import { t } from "_utils/lang";
 
@@ -50,6 +51,18 @@ export default function AccountStack({ role }) {
       <Stack.Screen
         name="EmergencyContacts"
         component={EmergencyContactsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="Referral"
+        component={ReferralScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="Wallet"
+        component={WalletScene}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

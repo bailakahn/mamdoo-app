@@ -7,7 +7,9 @@ import { t2 } from "_utils/lang";
 import { useStore } from "_store";
 import { MOCK_LOCATION_ENABLED, MOCK_COORDS } from "./mockLocation";
 
-const TASK_FETCH_LOCATION = "TASK_FETCH_LOCATION";
+import { TASKS, isRunning, startTask, stopTask } from "_utils/backgroundLocation";
+
+const TASK_FETCH_LOCATION = TASKS.RIDE_DRIVER;
 var request = null;
 var partner = null;
 export default function useLocation() {
@@ -57,24 +59,33 @@ export default function useLocation() {
     }
   }, [statusForeground]);
 
+  // Background GPS only while the driver is online or on a ride, like Uber's
+  // driver app: it stops the moment they go offline. Before, it started when the
+  // app opened and was never stopped, so it ran offline, after logout and after
+  // switching apps (registered tasks survive until explicitly stopped).
+  const shouldTrack =
+    statusBackground?.status === Location.PermissionStatus.GRANTED &&
+    !!(storePartner?.isOnline || storePartner?.hasActiveRide);
+
   useEffect(() => {
-    if (
-      statusBackground &&
-      statusBackground.status === Location.PermissionStatus.GRANTED
-    ) {
-      Location.startLocationUpdatesAsync(TASK_FETCH_LOCATION, {
+    if (shouldTrack) {
+      startTask(TASK_FETCH_LOCATION, {
         activityType: Location.ActivityType.AutomotiveNavigation,
         accuracy: Location.Accuracy.Balanced,
-        distanceInterval: 100,       // fire after moving 100m (was 2000m)
-        deferredUpdatesInterval: 15000, // at most every 15s (was 600000ms / 10min)
+        distanceInterval: 100,
+        deferredUpdatesInterval: 15000,
+        showsBackgroundLocationIndicator: true,
         foregroundService: {
-          notificationTitle: "Using your location",
-          notificationBody:
-            "To turn off, go back to the app and switch something off.",
+          notificationTitle: t2("locationService.rideTitle"),
+          notificationBody: t2("locationService.rideBody"),
         },
-      });
+      }).catch(() => {});
+    } else {
+      stopTask(TASK_FETCH_LOCATION).catch(() => {});
     }
+  }, [shouldTrack]);
 
+  useEffect(() => {
     if (
       statusForeground &&
       statusForeground.status !== Location.PermissionStatus.UNDETERMINED
@@ -120,8 +131,12 @@ TaskManager.defineTask(
       console.error(error);
       return;
     }
-    // Only send if the driver is online and the fix is accurate enough
-    if (!request || (!partner?.isOnline && !partner?.hasActiveRide)) return;
+    // Woken with no driver online (offline, logged out, or a background relaunch
+    // with no session loaded): stop the task instead of keeping the GPS on.
+    if (!request || (!partner?.isOnline && !partner?.hasActiveRide)) {
+      if (await isRunning(TASK_FETCH_LOCATION)) await stopTask(TASK_FETCH_LOCATION);
+      return;
+    }
     const [location] = locations;
     if (!location || location.coords.accuracy > 50) return;
     try {

@@ -1,82 +1,21 @@
 import React from "react";
 import { createStackNavigator } from "@react-navigation/stack";
-import { useTheme } from "react-native-paper";
+import { AuthPhoneScene, AuthPinScene, AuthCodeScene, AuthNewPinScene } from "_scenes/auth";
+import { SignUpScene } from "_scenes/client";
 
 const Stack = createStackNavigator();
 
-import {
-  RegisterScene,
-  LoginScene,
-  ForgotPasswordScene,
-  ResetPinScene,
-} from "_scenes/client";
-import { t } from "_utils/lang";
-
-export default function AuthStack({}) {
-  const { colors } = useTheme();
-
+// Phone -> Pin for an account with a PIN, SignUp -> Code for a new number.
+// Pin -> "Code PIN oublié ?" -> Code -> NewPin. Signing in stores the session
+// and the root swaps away from this stack on its own.
+export default function AuthStack() {
   return (
-    <Stack.Navigator
-      initialRouteName="Login"
-      screenOptions={{ headerShown: false }}
-    >
-      <Stack.Screen
-        name="Login"
-        component={LoginScene}
-        options={({ navigation }) => ({
-          headerStyle: {
-            borderBottomWidth: 1,
-          },
-          headerTitleStyle: {
-            // color: "#000"
-          },
-        })}
-      />
-
-      <Stack.Screen
-        name="Register"
-        component={RegisterScene}
-        options={({ navigation }) => ({
-          headerStyle: {
-            borderBottomWidth: 1,
-          },
-          headerTitleStyle: {
-            // color: "#000"
-          },
-        })}
-      />
-
-      <Stack.Screen
-        name="ForgotPassword"
-        component={ForgotPasswordScene}
-        options={({ navigation }) => ({
-          headerStyle: {
-            borderBottomWidth: 1,
-            backgroundColor: colors.background,
-          },
-          headerTitleStyle: {
-            // color: "#000"
-          },
-          headerBackTitle: t("screens.login"),
-          headerTitle: t("screens.forgotPassword"),
-        })}
-      />
-
-      <Stack.Screen
-        name="ResetPin"
-        component={ResetPinScene}
-        options={({ navigation }) => ({
-          headerStyle: {
-            borderBottomWidth: 1,
-            backgroundColor: colors.background,
-          },
-          headerTitleStyle: {
-            // color: "#000"
-          },
-          headerBackTitle: t("screens.login"),
-          headerTitle: t("screens.forgotPassword"),
-        })}
-      />
+    <Stack.Navigator initialRouteName="Phone" screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Phone" component={AuthPhoneScene} />
+      <Stack.Screen name="Pin" component={AuthPinScene} />
+      <Stack.Screen name="SignUp" component={SignUpScene} />
+      <Stack.Screen name="Code" component={AuthCodeScene} />
+      <Stack.Screen name="NewPin" component={AuthNewPinScene} />
     </Stack.Navigator>
   );
 }

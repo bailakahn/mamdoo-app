@@ -102,7 +102,7 @@ test("on the way: SOS, call and share, no cancel", async () => {
   // No live position yet: ETA from the last stop reached (2 km at 18 km/h).
   expect(text).toContain(JSON.stringify('carpool.etaToYourStop {"low":5,"high":9}').slice(1, -1));
   expect(text).toContain("carpool.waitingForCar");
-  expect(text).toContain("carpool.saveDataMode");
+  expect(text).toContain("carpool.liveMapLabel");
 });
 
 test("at the stop: grace end time and the car to look for", async () => {

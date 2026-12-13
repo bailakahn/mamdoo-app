@@ -46,7 +46,6 @@ const defaultCarpoolSearch = {
 export { defaultNewRide, defaultNewRideDetails, defaultCarpoolSearch };
 
 export const carpool = {
-  mode: "course",
   corridors: [],
   kaloumRoads: [],
   corridorsLoaded: false,
@@ -131,7 +130,6 @@ export default {
     driverHasQueuedRide: false,
   },
   carpool: {
-    mode: "course",
     corridors: [],
     kaloumRoads: [],
     corridorsLoaded: false,

@@ -34,6 +34,7 @@ jest.mock("_hooks", () => ({
     },
   }),
   useCarpool: () => ({ actions: { resetCarpoolSearch: () => {} } }),
+  useApp: () => ({ settings: { carpoolDriverPricingEnabled: mockState.pricingEnabled !== false } }),
 }));
 jest.mock("_organisms", () => ({
   CarpoolOnboarding: require("../src/components/organisms/CarpoolOnboarding").default,
@@ -108,4 +109,16 @@ test("driver: skipping marks it seen and hands back to the root", async () => {
   await press(tree, lang.t2("carpoolDriver.onbSkip"));
   expect(mockState.seen.driver).toBe(true);
   expect(onDone).toHaveBeenCalled();
+});
+
+test("the driver's first slide follows the driver-pricing switch", async () => {
+  lang.default.locale = "fr";
+  mockState.pricingEnabled = true;
+  const priced = await render(<DriverOnboarding navigation={navigation()} onDone={() => {}} />);
+  expect(textOf(priced)).toContain(JSON.stringify(lang.t2("carpoolDriver.onbDriverBody1")).slice(1, -1));
+
+  mockState.pricingEnabled = false;
+  const fixed = await render(<DriverOnboarding navigation={navigation()} onDone={() => {}} />);
+  expect(textOf(fixed)).toContain(JSON.stringify(lang.t2("carpoolDriver.onbDriverBody1Fixed")).slice(1, -1));
+  mockState.pricingEnabled = true;
 });

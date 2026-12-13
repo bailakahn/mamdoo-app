@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { useApi } from "_api";
 import { bufferPing, flushBuffer } from "_utils/carpoolLocationBuffer";
+import { TASKS, startTask, stopTask, readContext, liveContextOrStop } from "_utils/backgroundLocation";
+import { t2 } from "_utils/lang";
 
-const TASK_CARPOOL_DRIVER_LOCATION = "TASK_CARPOOL_DRIVER_LOCATION";
+const TASK_CARPOOL_DRIVER_LOCATION = TASKS.CARPOOL_DRIVER;
 const BUFFER_KEY = "@mamdoo-carpool-driver-location-buffer";
 
 // The GPS trace that makes automatic dispute adjudication possible (no-show and
@@ -16,55 +18,58 @@ const BUFFER_KEY = "@mamdoo-carpool-driver-location-buffer";
 // through carpool/recordLocation rather than sending one fix at a time.
 //
 // TaskManager.defineTask runs at module load, before any component exists, so
-// the callback cannot close over hook state — it reads these instead, kept
-// current by the hook on every render, exactly like the ride-hailing task does.
+// the callback cannot close over hook state: it reads `request` (set by the hook
+// on every render) and the trip context stored by utils/backgroundLocation.
 let request = null;
-let activeTripId = null;
 
-export default function useCarpoolLocationTracking({ active, tripId }) {
+const TRIP_MAX_HOURS = 4;
+
+// Stops tracking now (after "Terminer", or when no trip is running) and sends
+// whatever is still buffered.
+export const stopCarpoolDriverTracking = async () => {
+  const context = await readContext(TASK_CARPOOL_DRIVER_LOCATION);
+  await stopTask(TASK_CARPOOL_DRIVER_LOCATION);
+  if (context?.tripId && request) {
+    await flushBuffer(BUFFER_KEY, (pings) => postPings(pings, context.tripId)).catch(() => {});
+  }
+};
+
+// Tracks only while the trip is in progress. Leaving the screen does not stop
+// it (the trip still runs); the trip ending, the stored end time passing, or the
+// app-wide sweep (utils/backgroundLocation) does.
+export default function useCarpoolLocationTracking({ active, tripId, departureAt }) {
   const getRequest = useApi();
-  const startedRef = useRef(false);
-
   request = getRequest;
-  activeTripId = active ? tripId : null;
 
   useEffect(() => {
     let cancelled = false;
 
     const start = async () => {
-      if (startedRef.current) return;
-
       const fg = await Location.requestForegroundPermissionsAsync();
       if (fg.status !== Location.PermissionStatus.GRANTED) return;
-
       const bg = await Location.requestBackgroundPermissionsAsync();
-      if (bg.status !== Location.PermissionStatus.GRANTED) return;
-      if (cancelled) return;
+      if (bg.status !== Location.PermissionStatus.GRANTED || cancelled) return;
 
-      await Location.startLocationUpdatesAsync(TASK_CARPOOL_DRIVER_LOCATION, {
-        accuracy: Location.Accuracy.Balanced,
-        activityType: Location.ActivityType.AutomotiveNavigation,
-        timeInterval: 15000,
-        distanceInterval: 20,
-        foregroundService: {
-          notificationTitle: "Trajet covoiturage en cours",
-          notificationBody: "Pour arrêter, terminez le trajet dans l'application.",
+      const from = departureAt ? new Date(departureAt).getTime() : Date.now();
+      await startTask(
+        TASK_CARPOOL_DRIVER_LOCATION,
+        {
+          accuracy: Location.Accuracy.Balanced,
+          activityType: Location.ActivityType.AutomotiveNavigation,
+          timeInterval: 15000,
+          distanceInterval: 20,
+          showsBackgroundLocationIndicator: true,
+          foregroundService: {
+            notificationTitle: t2("locationService.carpoolTitle"),
+            notificationBody: t2("locationService.carpoolDriverBody"),
+          },
         },
-      });
-      startedRef.current = true;
+        { tripId: String(tripId), until: new Date(Math.max(from, Date.now()) + TRIP_MAX_HOURS * 3600000).toISOString() }
+      );
     };
 
-    const stop = async () => {
-      if (!startedRef.current) return;
-      startedRef.current = false;
-      await Location.stopLocationUpdatesAsync(TASK_CARPOOL_DRIVER_LOCATION).catch(() => {});
-      // A trip that just ended still has whatever the buffer holds — worth
-      // sending rather than waiting for a fix that will never come now.
-      await flushBuffer(BUFFER_KEY, (pings) => postPings(pings)).catch(() => {});
-    };
-
-    if (active && tripId) start();
-    else stop();
+    if (active && tripId) start().catch(() => {});
+    else stopCarpoolDriverTracking().catch(() => {});
 
     return () => {
       cancelled = true;
@@ -72,17 +77,20 @@ export default function useCarpoolLocationTracking({ active, tripId }) {
   }, [active, tripId]);
 }
 
-const postPings = (pings) =>
+const postPings = (pings, tripId) =>
   request({
     method: "POST",
     endpoint: "carpool/recordLocation",
-    params: { pings, tripId: activeTripId },
+    params: { pings, tripId },
   }).then((result) => {
     if (!result?.success) throw new Error("recordLocation rejected the batch");
   });
 
 TaskManager.defineTask(TASK_CARPOOL_DRIVER_LOCATION, async ({ data, error }) => {
-  if (error || !activeTripId || !request) return;
+  if (error) return;
+  // No trip, or past its end time: stop instead of keeping the GPS on.
+  const context = await liveContextOrStop(TASK_CARPOOL_DRIVER_LOCATION);
+  if (!context) return;
 
   const { locations } = data || {};
   for (const fix of locations || []) {
@@ -97,5 +105,6 @@ TaskManager.defineTask(TASK_CARPOOL_DRIVER_LOCATION, async ({ data, error }) => 
     });
   }
 
-  await flushBuffer(BUFFER_KEY, (pings) => postPings(pings)).catch(() => {});
+  // Woken in the background with no app session: keep buffering, send later.
+  if (request) await flushBuffer(BUFFER_KEY, (pings) => postPings(pings, context.tripId)).catch(() => {});
 });

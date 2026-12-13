@@ -8,20 +8,26 @@ jest.mock("_hooks", () => ({
     trips: mockState.trips,
     isLoading: false,
     search: { boardStop: { name: "Taadi Club" }, exitStop: { name: "Carrefour Transit" }, womenOnly: false },
-    actions: { searchTrips: async () => {}, setCarpoolSearch: () => {}, saveUsualRoute: async () => null, bookTrip: async () => null },
+    actions: { searchTrips: async () => {}, setCarpoolSearch: () => {}, saveUsualRoute: async () => null, bookTrip: async () => null, loadCredit: async () => 0 },
   }),
+  useUser: () => ({ user: { gender: mockState.gender || null } }),
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock("_molecules", () => {
   const { Text } = require("react-native");
   const el = (name) => ({ title, children }) => require("react").createElement(Text, null, title || name, children);
-  return { StepHeader: el("header"), Modal: () => null, ConductNote: () => null };
+  return {
+    StepHeader: el("header"),
+    Modal: () => null,
+    ConductNote: () => null,
+    ChoiceChips: ({ options }) => require("react").createElement(Text, null, options.map((o) => o.label).join(" | ")),
+  };
 });
 jest.mock("_atoms", () => {
   const { Text } = require("react-native");
   return { Button: ({ children }) => require("react").createElement(Text, null, children) };
 });
-jest.mock("_utils/lang", () => ({ t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key) }));
+jest.mock("_utils/lang", () => ({ t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key), lang: "fr" }));
 jest.mock("@expo/vector-icons/MaterialIcons", () => () => null);
 
 const TripList = require("../src/scenes/client/carpool/TripList").default;
@@ -64,4 +70,26 @@ test("boarding at the driver's first stop: no separate pickup line", async () =>
   const text = await render();
   expect(text).not.toContain("carpool.atYourStopFrom");
   expect(text).toContain("carpool.driverTrip");
+});
+
+test("drivers' prices: no recommended-price badge for riders, car details, and sorting by price", async () => {
+  mockState.trips = [
+    trip({ tripId: "a", priceGnf: 4000, recommendedPriceGnf: 3000, car: { make: "Toyota", model: "RAV4", year: 2024, airConditioning: true } }),
+    trip({ tripId: "b", priceGnf: 3000, recommendedPriceGnf: 3000, car: { make: "Hyundai", model: "Elantra", year: 2012 } }),
+  ];
+  const text = await render();
+  expect(has(text, "Toyota RAV4 2024 · carpool.airConditioning")).toBe(true);
+  expect(has(text, "Hyundai Elantra 2012")).toBe(true);
+  // Riders never learn whether a driver changed Mamdoo's recommended price.
+  expect(text).not.toContain("carpool.recommendedPrice");
+  expect(has(text, "carpool.sortPrice")).toBe(true);
+});
+
+test("the women-only filter is offered to women riders only", async () => {
+  mockState.trips = [trip({ tripId: "a" }), trip({ tripId: "b" })];
+  mockState.gender = "male";
+  expect(await render()).not.toContain("carpool.womenOnlyToggle");
+  mockState.gender = "female";
+  expect(await render()).toContain("carpool.womenOnlyToggle");
+  mockState.gender = null;
 });

@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { createStackNavigator } from "@react-navigation/stack";
 import { usePartner } from "_hooks";
 import { useTimeSpent } from "_hooks/partner";
+import { ReferralScreen } from "_organisms";
 
 const Stack = createStackNavigator();
 
@@ -88,6 +89,12 @@ export default function HomeStack({ role }) {
       <Stack.Screen
         name="RideDetail"
         component={RideDetailScene}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="Referral"
+        component={ReferralScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

@@ -28,3 +28,15 @@ export const FONT_BOLD = {
     fontFamily: FONT_FAMILY_BOLD,
     fontWeight: FONT_WEIGHT_BOLD
 };
+
+// Type scale. Raw sizes on purpose: React Native already applies the user's
+// font scale to Text, so scaleFont() here would scale twice.
+export const text = {
+  screenTitle: { fontSize: 24, fontWeight: "700", lineHeight: 30 },
+  sectionTitle: { fontSize: 17, fontWeight: "600", lineHeight: 22 },
+  body: { fontSize: 16, lineHeight: 22 },
+  bodySmall: { fontSize: 15, lineHeight: 21 },
+  secondary: { fontSize: 14, lineHeight: 20 },
+  caption: { fontSize: 13, lineHeight: 18 },
+  min: { fontSize: 12, lineHeight: 16 },
+};

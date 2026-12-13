@@ -1,7 +1,9 @@
-import React, { useEffect } from "react";
-import { useCarpoolAuth } from "_hooks/carpoolDriver";
-import { useNotifications, useCarpoolOnboarding } from "_hooks";
-import { OnboardingScene } from "_scenes/carpoolDriver";
+import React, { useEffect, useRef, useState } from "react";
+import { useCarpoolAuth, useCarpool } from "_hooks/carpoolDriver";
+import { useNotifications, useCarpoolOnboarding, useLiveStatus } from "_hooks";
+import { GoodNews } from "_organisms";
+import { t2 } from "_utils/lang";
+import { OnboardingScene, WaitlistScene } from "_scenes/carpoolDriver";
 import { LoadingV2 } from "_atoms";
 import AuthStack from "./stacks/Auth";
 import HomeTabs from "./stacks/Home";
@@ -44,13 +46,47 @@ export default function CarpoolDriverRoot() {
   const session = carpoolAuth.carpoolDriver;
   const isComplete = !!session?.accessToken && !!session?.verified && !session?.needsProfile;
 
-  if (isComplete) return <HomeTabs />;
+  if (isComplete) return <PilotGate />;
 
-  const initialRouteName = !session?.accessToken
-    ? "Signup"
-    : !session?.verified
-      ? "VerifyCode"
-      : "CompleteProfile";
+  // A session is only stored once signed in (verified). An unverified one can
+  // only be left over from the old sign-in, which stored it before the code:
+  // start again from the number.
+  const initialRouteName = session?.accessToken && session?.verified ? "CompleteProfile" : "Signup";
 
   return <AuthStack initialRouteName={initialRouteName} />;
+}
+
+// During the pilot only approved drivers reach the home; the others see the
+// waitlist, which watches for the decision (useLiveStatus): on opening, on
+// return to the app, when a notification arrives, and every 30 s while visible.
+// An approval that arrives while waiting is announced (GoodNews) before the home.
+function PilotGate() {
+  const carpool = useCarpool();
+  const [status, setStatus] = useState(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const statusRef = useRef(null);
+
+  const apply = (next) => {
+    if (next === "approved" && statusRef.current && statusRef.current !== "approved") setCelebrate(true);
+    statusRef.current = next;
+    setStatus(next);
+  };
+
+  const live = useLiveStatus(() => carpool.actions.loadAccess().then(apply), { enabled: status !== "approved" });
+
+  if (status === null) return <LoadingV2 />;
+  if (celebrate) {
+    return (
+      <GoodNews
+        title={t2("carpoolDriver.accessOpenTitle")}
+        body={t2("carpoolDriver.accessOpenBody")}
+        action={t2("carpoolDriver.accessOpenAction")}
+        onContinue={() => setCelebrate(false)}
+      />
+    );
+  }
+  if (status !== "approved") {
+    return <WaitlistScene status={status} onStatus={apply} refreshing={live.refreshing} onRefresh={live.refresh} checkedAt={live.checkedAt} />;
+  }
+  return <HomeTabs />;
 }

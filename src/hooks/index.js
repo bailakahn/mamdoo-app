@@ -1,4 +1,6 @@
 export { default as useUser } from "./useUser";
+export { default as usePhoneAuth } from "./usePhoneAuth";
+export { default as useLiveStatus } from "./useLiveStatus";
 export { default as useProxy } from "./useProxy";
 export { default as usePartnerProxy } from "./usePartnerProxy";
 export { default as useApp } from "./useApp";
@@ -17,3 +19,6 @@ export { default as useCarpoolOnboarding } from "./useCarpoolOnboarding";
 
 // PARTNER
 export { default as usePartner } from "./usePartner";
+export { default as useReferral } from "./useReferral";
+export { default as useWallet } from "./useWallet";
+export { default as useEmergencyContacts } from "./useEmergencyContacts";

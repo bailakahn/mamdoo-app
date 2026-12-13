@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import * as Location from "expo-location";
 import HomeStack from "./stacks/Home";
 import AuthStack from "./stacks/Auth";
-import VerificationStack from "./stacks/Verification";
 import PendingStack from "./stacks/Pending";
 import UploadStack from "./stacks/Upload";
 import { useTheme } from "@react-navigation/native";
@@ -41,8 +40,10 @@ export default function MainTabs({ role }) {
   )
     return <LocationDenied />;
 
-  return partner.partner?.accessToken ? (
-    partner.partner?.verified ? (
+  // A session is only stored once signed in (PIN or SMS code). An unverified one
+  // can only be left from the old sign-up: back to the number step.
+  return partner.partner?.accessToken && partner.partner?.verified ? (
+    (
       partner.partner.status !== "new" ? (
         (app?.settings?.prelaunchMode?.active ||
           app?.settings?.driverAppDisabled?.active) &&
@@ -65,8 +66,6 @@ export default function MainTabs({ role }) {
       ) : (
         <UploadStack />
       )
-    ) : (
-      <VerificationStack />
     )
   ) : (
     <AuthStack />

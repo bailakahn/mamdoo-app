@@ -1,15 +1,18 @@
-import React, { useState, useEffect } from "react";
-import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { Alert, BackHandler, View, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Text, useTheme, Switch } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { Button } from "_atoms";
 import { ChoiceCard, StepHeader, StopPicker } from "_molecules";
+import { FormScreen, footerButtonProps } from "_organisms";
 import { useCarpool } from "_hooks/carpoolDriver";
+import { useApp } from "_hooks";
 import { useApi } from "_api";
 import { t2 } from "_utils/lang";
+import { formatGnf, stepPrice } from "_utils/carpoolPrice";
+import { corridorColor } from "_utils/corridorColor";
 
-const CORRIDOR_COLORS = { red: "#C8322D", blue: "#2563A8", purple: "#6D4AA6" };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 const SEAT_OPTIONS = [1, 2, 3, 4];
 
@@ -45,9 +48,12 @@ const HOURS = [
 // multi-select becomes a three-way choice with no loss of expressiveness.
 export default function CarpoolTemplateForm({ navigation, route }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const carpool = useCarpool();
   const getRequest = useApi();
+  const app = useApp();
+  // Older servers do not send the flag; they also do not accept a price.
+  const pricingEnabled = app.settings?.carpoolDriverPricingEnabled === true;
+  const totalSteps = pricingEnabled ? 6 : 5;
 
   const editing = route.params?.template || null;
 
@@ -74,7 +80,10 @@ export default function CarpoolTemplateForm({ navigation, route }) {
     daysOfWeek: editing?.daysOfWeek || [1, 2, 3, 4, 5],
     defaultSeatsOffered: editing?.defaultSeatsOffered || null,
     womenOnly: editing?.womenOnly || false,
+    pricePerSeatGnf: editing?.pricePerSeatGnf ?? null,
   });
+  const [price, setPrice] = useState(null);
+  const previewTimer = useRef(null);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -95,6 +104,24 @@ export default function CarpoolTemplateForm({ navigation, route }) {
   }, []);
 
   const car = carpool.profile?.cars?.find((c) => c.active) || carpool.profile?.cars?.[0];
+  const driverGender = carpool.profile?.gender ?? null;
+
+  const onWomenOnlyChange = (on) => {
+    if (!on || driverGender === "female") return set({ womenOnly: on });
+    Alert.alert(t2("carpoolDriver.womenOnlyAskTitle"), t2("carpoolDriver.womenOnlyAskBody"), [
+      {
+        text: t2("carpoolDriver.womenOnlyAskNo"),
+        style: "cancel",
+      },
+      {
+        text: t2("carpoolDriver.womenOnlyAskYes"),
+        onPress: async () => {
+          const result = await carpool.actions.setGender("female");
+          if (result?.success) set({ womenOnly: true });
+        },
+      },
+    ]);
+  };
   const corridor = data.corridors.find((c) => c._id === form.corridorId);
 
   // The full route in travel order, so origin and destination can be picked from
@@ -104,6 +131,38 @@ export default function CarpoolTemplateForm({ navigation, route }) {
     const road = data.kaloumRoads.find((r) => r.id === form.kaloumRoad);
     const inbound = [...corridor.stops, ...(road?.stops || [])];
     return form.direction === "outbound" ? [...inbound].reverse() : inbound;
+  };
+
+  const routeForPrice = () => ({
+    corridorId: form.corridorId,
+    direction: form.direction,
+    kaloumRoad: form.kaloumRoad,
+    originStopId: form.originStopId,
+    destinationStopId: form.destinationStopId,
+  });
+
+  // The server owns the recommendation and the ceiling; the field starts at the
+  // recommended price and every change is checked again, debounced.
+  const loadPrice = (pricePerSeatGnf) => {
+    clearTimeout(previewTimer.current);
+    previewTimer.current = setTimeout(async () => {
+      const result = await carpool.actions.previewPrice({ ...routeForPrice(), pricePerSeatGnf });
+      if (result?.success) setPrice(result);
+    }, pricePerSeatGnf === undefined ? 0 : 350);
+  };
+
+  useEffect(() => {
+    if (step === 6) loadPrice(form.pricePerSeatGnf ?? undefined);
+    return () => clearTimeout(previewTimer.current);
+  }, [step]);
+
+  const shownPrice = form.pricePerSeatGnf ?? price?.recommendedGnf ?? null;
+
+  const changePrice = (next) => {
+    const value = next === price?.recommendedGnf ? null : next;
+    set({ pricePerSeatGnf: value });
+    setPrice((p) => (p ? { ...p, priceGnf: next, allowed: true, reason: undefined } : p));
+    loadPrice(next);
   };
 
   const onSave = async () => {
@@ -119,7 +178,9 @@ export default function CarpoolTemplateForm({ navigation, route }) {
       departureTime: form.departureTime,
       daysOfWeek: form.daysOfWeek,
       defaultSeatsOffered: form.defaultSeatsOffered,
-      womenOnly: form.womenOnly,
+      // Older women-only schedules of drivers who are not women save as normal trips.
+      womenOnly: driverGender === "female" ? form.womenOnly : false,
+      ...(pricingEnabled && { pricePerSeatGnf: form.pricePerSeatGnf }),
     });
     setBusy(false);
     if (result?.success) navigation.navigate("CarpoolTemplates");
@@ -138,6 +199,27 @@ export default function CarpoolTemplateForm({ navigation, route }) {
     navigation.goBack();
   };
 
+  // ✕ leaves the whole form. Asks first once the driver has made real progress,
+  // since walking the steps again is work.
+  const onClose = () => {
+    if (step === 1 && !editing) return navigation.goBack();
+    Alert.alert(t2("carpoolDriver.leaveTitle"), t2("carpoolDriver.leaveTripBody"), [
+      { text: t2("carpoolDriver.leaveStay"), style: "cancel" },
+      { text: t2("carpoolDriver.leaveConfirm"), style: "destructive", onPress: () => navigation.goBack() },
+    ]);
+  };
+
+  // Android hardware back follows the on-screen back arrow, one step at a time.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        back();
+        return true;
+      });
+      return () => sub.remove();
+    }, [step, stopPhase])
+  );
+
   if (loading) {
     return (
       <View style={[styles.screen, styles.center, { backgroundColor: colors.background }]}>
@@ -152,6 +234,7 @@ export default function CarpoolTemplateForm({ navigation, route }) {
     3: t2("carpoolDriver.formRoadTitle"),
     4: stopPhase === "board" ? t2("carpoolDriver.whereStart") : t2("carpoolDriver.whereEnd"),
     5: t2("carpoolDriver.formScheduleTitle"),
+    6: t2("carpoolDriver.formPriceTitle"),
   };
 
   const stopsForPhase = () => {
@@ -163,11 +246,42 @@ export default function CarpoolTemplateForm({ navigation, route }) {
 
   const kaloumRoadLabel = form.kaloumRoad ? t2(`carpoolDriver.road_${form.kaloumRoad}`) : "";
 
+  // The last two steps end with an action; it sits at the bottom like every form.
+  const footer =
+    step === 5 ? (
+      <Button
+        {...footerButtonProps}
+        icon={pricingEnabled ? "arrow-right" : "check"}
+        loading={busy}
+        disabled={busy || !form.departureTime || !form.daysOfWeek.length || !form.defaultSeatsOffered}
+        onPress={pricingEnabled ? () => setStep(6) : onSave}
+      >
+        {pricingEnabled
+          ? t2("carpoolDriver.next")
+          : editing
+            ? t2("carpoolDriver.saveChanges")
+            : t2("carpoolDriver.publishTrip")}
+      </Button>
+    ) : step === 6 ? (
+      <Button
+        {...footerButtonProps}
+        icon="check"
+        loading={busy}
+        disabled={busy || !price || !price.allowed}
+        onPress={onSave}
+      >
+        {editing ? t2("carpoolDriver.saveChanges") : t2("carpoolDriver.publishTrip")}
+      </Button>
+    ) : null;
+
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <FormScreen
+      footer={footer}
+      contentStyle={styles.formContent}
+      header={
       <StepHeader
         step={step}
-        totalSteps={5}
+        totalSteps={totalSteps}
         title={TITLES[step]}
         subtitle={
           step === 3
@@ -179,19 +293,15 @@ export default function CarpoolTemplateForm({ navigation, route }) {
               : undefined
         }
         onBack={back}
+        onClose={onClose}
       />
-
-      <ScrollView
-        contentContainerStyle={[
-          styles.body,
-          { paddingBottom: Math.max(insets.bottom + 24, 32) },
-        ]}
-      >
+      }
+    >
         {step === 1 &&
           data.corridors.map((c) => (
             <ChoiceCard
               key={c._id}
-              accentColor={CORRIDOR_COLORS[c.code] || colors.primary}
+              accentColor={corridorColor(c.code, colors)}
               title={c.name}
               selected={form.corridorId === c._id}
               onPress={() => {
@@ -283,7 +393,7 @@ export default function CarpoolTemplateForm({ navigation, route }) {
                       },
                     ]}
                   >
-                    <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>
+                    <Text style={[styles.chipText, { color: active ? colors.white : colors.text }]}>
                       {h}
                     </Text>
                   </TouchableOpacity>
@@ -315,7 +425,7 @@ export default function CarpoolTemplateForm({ navigation, route }) {
                       },
                     ]}
                   >
-                    <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>
+                    <Text style={[styles.chipText, { color: active ? colors.white : colors.text }]}>
                       {t2(`carpoolDriver.day_${d}`)}
                     </Text>
                   </TouchableOpacity>
@@ -343,7 +453,7 @@ export default function CarpoolTemplateForm({ navigation, route }) {
                       },
                     ]}
                   >
-                    <Text style={[styles.seatNumber, { color: active ? "#fff" : colors.text }]}>
+                    <Text style={[styles.seatNumber, { color: active ? colors.white : colors.text }]}>
                       {n}
                     </Text>
                   </TouchableOpacity>
@@ -351,44 +461,128 @@ export default function CarpoolTemplateForm({ navigation, route }) {
               })}
             </View>
 
-            <View style={styles.switchRow}>
-              <Icon name="female" size={22} color={colors.placeholder} />
-              <Text style={[styles.switchLabel, { color: colors.text }]}>
-                {t2("carpoolDriver.womenOnly")}
-              </Text>
-              <Switch
-                value={form.womenOnly}
-                onValueChange={(v) => set({ womenOnly: v })}
-              />
-            </View>
+            {/* Only a woman may drive a women-only trip. Men and "prefer not to
+                say" never see the switch; a driver never asked is asked here. */}
+            {(driverGender === "female" || driverGender == null) && (
+              <View style={styles.switchRow}>
+                <Icon name="female" size={22} color={colors.placeholder} />
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  {t2("carpoolDriver.womenOnly")}
+                </Text>
+                <Switch value={form.womenOnly} onValueChange={onWomenOnlyChange} />
+              </View>
+            )}
 
-            <Button
-              mode="contained"
-              icon="check"
-              loading={busy}
-              disabled={
-                busy ||
-                !form.departureTime ||
-                !form.daysOfWeek.length ||
-                !form.defaultSeatsOffered
-              }
-              onPress={onSave}
-              style={styles.button}
-              contentStyle={styles.buttonContent}
-            >
-              {editing ? t2("carpoolDriver.saveChanges") : t2("carpoolDriver.publishTrip")}
-            </Button>
+            {!pricingEnabled && (
+              <Text style={[styles.note, { color: colors.placeholder }]}>
+                {t2("carpoolDriver.publishNote")}
+              </Text>
+            )}
+          </>
+        )}
+
+        {step === 6 && (
+          <>
+            {!price ? (
+              <ActivityIndicator style={styles.priceLoading} color={colors.primary} />
+            ) : (
+              <>
+                <View style={[styles.recommendedBox, { backgroundColor: colors.surfaceVariant ?? colors.overlap }]}>
+                  <Text style={[styles.recommendedLabel, { color: colors.placeholder }]}>
+                    {t2("carpoolDriver.priceRecommended", { from: price.from, to: price.to })}
+                  </Text>
+                  <Text style={[styles.recommendedValue, { color: colors.text }]}>
+                    {formatGnf(price.recommendedGnf)}
+                  </Text>
+                </View>
+
+                <Text style={styles.fieldLabel}>{t2("carpoolDriver.priceYours")}</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    onPress={() => changePrice(stepPrice(shownPrice, price.step, -1))}
+                    accessibilityRole="button"
+                    accessibilityLabel={t2("carpoolDriver.priceLower", { step: formatGnf(price.step) })}
+                    style={[styles.stepperButton, { borderColor: colors.border }]}
+                  >
+                    <Icon name="remove" size={28} color={colors.text} />
+                  </TouchableOpacity>
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[styles.stepperValue, { color: price.allowed ? colors.text : colors.error }]}
+                  >
+                    {formatGnf(shownPrice)}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => changePrice(stepPrice(shownPrice, price.step, 1))}
+                    accessibilityRole="button"
+                    accessibilityLabel={t2("carpoolDriver.priceHigher", { step: formatGnf(price.step) })}
+                    style={[styles.stepperButton, { borderColor: colors.border }]}
+                  >
+                    <Icon name="add" size={28} color={colors.text} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={[styles.priceUnit, { color: colors.placeholder }]}>
+                  {t2("carpoolDriver.pricePerSeat")}
+                </Text>
+
+                {price.reason === "aboveCeiling" && (
+                  <View style={[styles.ceilingBox, { borderColor: colors.error }]}>
+                    <Text style={[styles.ceilingText, { color: colors.text }]}>
+                      {t2("carpoolDriver.priceAboveCeiling", {
+                        ceiling: formatGnf(price.ceilingGnf),
+                        recommended: formatGnf(price.recommendedGnf),
+                      })}
+                    </Text>
+                    <TouchableOpacity onPress={() => changePrice(price.ceilingGnf)} accessibilityRole="button">
+                      <Text style={[styles.linkText, { color: colors.primary }]}>
+                        {t2("carpoolDriver.priceUseCeiling", { ceiling: formatGnf(price.ceilingGnf) })}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {price.reason === "belowMinimum" && (
+                  <Text style={[styles.ceilingText, { color: colors.error }]}>
+                    {t2("carpoolDriver.priceBelowMinimum", { min: formatGnf(price.minGnf) })}
+                  </Text>
+                )}
+
+                {price.allowed && price.examples?.length > 0 && (
+                  <View style={styles.examples}>
+                    <Text style={[styles.examplesTitle, { color: colors.placeholder }]}>
+                      {t2("carpoolDriver.priceExamples")}
+                    </Text>
+                    {price.examples.map((e) => (
+                      <View key={`${e.from}-${e.to}`} style={styles.exampleRow}>
+                        <Text style={[styles.exampleRoute, { color: colors.text }]} numberOfLines={1}>
+                          {e.from} → {e.to}
+                        </Text>
+                        <Text style={[styles.examplePrice, { color: colors.text }]}>{formatGnf(e.priceGnf)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {form.pricePerSeatGnf !== null && (
+                  <TouchableOpacity onPress={() => changePrice(price.recommendedGnf)} accessibilityRole="button">
+                    <Text style={[styles.linkText, { color: colors.primary }]}>
+                      {t2("carpoolDriver.priceBackToRecommended")}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+
             <Text style={[styles.note, { color: colors.placeholder }]}>
-              {t2("carpoolDriver.publishNote")}
+              {t2("carpoolDriver.priceNote")} {t2("carpoolDriver.publishNote")}
             </Text>
           </>
         )}
-      </ScrollView>
-    </View>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  formContent: { paddingTop: 4 },
   screen: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   body: { paddingHorizontal: 20 },
@@ -431,4 +625,27 @@ const styles = StyleSheet.create({
   button: { borderRadius: 12, marginTop: 16 },
   buttonContent: { height: 56 },
   note: { fontSize: 13, textAlign: "center", marginTop: 12, lineHeight: 19 },
+  priceLoading: { marginVertical: 32 },
+  recommendedBox: { borderRadius: 12, padding: 16, marginTop: 8 },
+  recommendedLabel: { fontSize: 14, lineHeight: 20 },
+  recommendedValue: { fontSize: 22, fontWeight: "700", marginTop: 4 },
+  stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  stepperButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepperValue: { flex: 1, textAlign: "center", fontSize: 28, fontWeight: "700" },
+  priceUnit: { textAlign: "center", fontSize: 14, marginTop: 6 },
+  ceilingBox: { borderWidth: 1, borderRadius: 12, padding: 14, marginTop: 16, gap: 10 },
+  ceilingText: { fontSize: 15, lineHeight: 22 },
+  linkText: { fontSize: 15, fontWeight: "600", paddingVertical: 12 },
+  examples: { marginTop: 20, gap: 8 },
+  examplesTitle: { fontSize: 14 },
+  exampleRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  exampleRoute: { flex: 1, fontSize: 15 },
+  examplePrice: { fontSize: 15, fontWeight: "600" },
 });

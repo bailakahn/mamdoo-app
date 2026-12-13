@@ -3,6 +3,7 @@ import { View, ScrollView } from "react-native";
 import { useTheme, List, Divider, Avatar, Switch } from "react-native-paper";
 import { Classes } from "_styles";
 import { t2 } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
 import { useApp, usePartner, useTheme as useMamdooTheme } from "_hooks";
 import { LoadingV2 } from "_atoms";
 
@@ -31,9 +32,8 @@ export default function AccountScene({ navigation }) {
       {
         title: t2("account.logout"),
         icon: "exit-to-app",
-        onPress: () => {
-          partner.actions.logout();
-        },
+        destructive: true,
+        onPress: () => confirmLogout(t2, partner.actions.logout),
       },
     ],
     []
@@ -67,12 +67,13 @@ export default function AccountScene({ navigation }) {
         <Divider />
       </View>
       <View>
-        {menu.map(({ title, icon, onPress }, i) => (
+        {menu.map(({ title, icon, onPress, destructive }, i) => (
           <View key={i}>
             <List.Item
               title={title}
+              titleStyle={destructive ? { color: colors.error, fontWeight: "600" } : undefined}
               left={(props) => (
-                <List.Icon {...props} icon={icon} color={colors.primary} />
+                <List.Icon {...props} icon={icon} color={destructive ? colors.error : colors.primary} />
               )}
               onPress={onPress}
               style={Classes.menuItem(colors)}

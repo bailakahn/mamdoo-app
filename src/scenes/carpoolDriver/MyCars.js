@@ -1,13 +1,14 @@
-import React, { useCallback, useState } from "react";
-import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
+import React, { useState } from "react";
+import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { Button } from "_atoms";
 import { StepHeader } from "_molecules";
 import { useCarpool } from "_hooks/carpoolDriver";
+import { useLiveStatus } from "_hooks";
 import { t2 } from "_utils/lang";
+import { Spacing, Typography } from "_styles";
 
 // A driver with more than one car — switching which one is "current" (used for
 // new templates and for the document checklist), adding another, or retiring
@@ -20,13 +21,12 @@ export default function CarpoolMyCars({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [busyCarId, setBusyCarId] = useState(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      carpool.actions.loadProfile().then(() => setLoading(false));
-    }, [])
-  );
-
   const cars = carpool.profile?.cars || [];
+  // A car waiting for the team's check is watched: the badge turns "Vérifiée"
+  // on its own (opening, return to the app, notification, every 30 s).
+  const live = useLiveStatus(() => carpool.actions.loadProfile().then(() => setLoading(false)), {
+    poll: cars.some((car) => !car.verified),
+  });
 
   const onSetActive = async (car) => {
     setBusyCarId(car._id);
@@ -57,7 +57,7 @@ export default function CarpoolMyCars({ navigation }) {
       <StepHeader
         title={t2("carpoolDriver.myCarsTitle")}
         subtitle={t2("carpoolDriver.myCarsSubtitle")}
-        onBack={() => navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" })}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" }))}
       />
 
       {loading ? (
@@ -67,6 +67,7 @@ export default function CarpoolMyCars({ navigation }) {
       ) : (
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom + 24, 32) }]}
+          refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.refresh} tintColor={colors.primary} colors={[colors.primary]} />}
         >
           {cars.map((car) => {
             const busy = busyCarId === car._id;
@@ -100,19 +101,36 @@ export default function CarpoolMyCars({ navigation }) {
                     {t2("carpoolDriver.seatsCount", { count: car.totalSeats })}
                   </Text>
                   <Icon
-                    name={car.verified ? "verified" : "hourglass-empty"}
+                    name={car.verified ? "verified" : car.rejection ? "error-outline" : "hourglass-empty"}
                     size={16}
-                    color={car.verified ? colors.primary : colors.placeholder}
+                    color={car.verified ? colors.primary : car.rejection ? colors.error : colors.placeholder}
                   />
                   <Text
                     style={[
                       styles.meta,
-                      { color: car.verified ? colors.primary : colors.placeholder },
+                      { color: car.verified ? colors.primary : car.rejection ? colors.error : colors.placeholder },
                     ]}
                   >
-                    {t2(car.verified ? "carpoolDriver.carVerified" : "carpoolDriver.carUnverified")}
+                    {t2(car.verified ? "carpoolDriver.carVerified" : car.rejection ? "carpoolDriver.carRejected" : "carpoolDriver.carUnverified")}
                   </Text>
                 </View>
+
+                {/* Why the team refused this car, and the way to fix it. */}
+                {!!car.rejection && (
+                  <View style={[styles.refusal, { backgroundColor: colors.dangerContainer }]}>
+                    <Text style={[styles.refusalText, { color: colors.onDangerContainer }]}>« {car.rejection.reason} »</Text>
+                    <Button
+                      mode="outlined"
+                      compact
+                      icon="file-document-edit-outline"
+                      textColor={colors.onDangerContainer}
+                      style={[styles.refusalButton, { borderColor: colors.onDangerContainer }]}
+                      onPress={() => navigation.navigate("Documents", { carId: car._id })}
+                    >
+                      {t2("carpoolDriver.carFixDocuments")}
+                    </Button>
+                  </View>
+                )}
 
                 <View style={styles.actions}>
                   {!car.active && (
@@ -141,7 +159,7 @@ export default function CarpoolMyCars({ navigation }) {
                       disabled={busy}
                       accessibilityRole="button"
                     >
-                      <Text style={[styles.link, { color: "#B3261E" }]}>
+                      <Text style={[styles.link, { color: colors.error }]}>
                         {t2("carpoolDriver.delete")}
                       </Text>
                     </TouchableOpacity>
@@ -167,6 +185,9 @@ export default function CarpoolMyCars({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  refusal: { borderRadius: Spacing.layout.radius, padding: Spacing.space.md, marginTop: Spacing.space.sm, gap: Spacing.space.sm },
+  refusalText: { ...Typography.text.secondary },
+  refusalButton: { alignSelf: "flex-start", borderRadius: Spacing.layout.radius },
   screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { paddingHorizontal: 20 },

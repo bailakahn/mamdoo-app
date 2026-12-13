@@ -1,22 +1,16 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { View, ScrollView, ActivityIndicator, StyleSheet } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChoiceCard, StepHeader } from "_molecules";
 import { useCarpool } from "_hooks";
 import { t } from "_utils/lang";
+import { corridorColor } from "_utils/corridorColor";
 
-// Corridor colours match the real map riders already know: red, blue, purple.
-// Named here rather than taken from the API so a missing colourCode can never
-// render an invisible swatch.
-const CORRIDOR_COLORS = {
-  red: "#C8322D",
-  blue: "#2563A8",
-  purple: "#6D4AA6",
-};
 
 export default function PickCorridor({ navigation }) {
   const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const carpool = useCarpool();
 
@@ -37,6 +31,7 @@ export default function PickCorridor({ navigation }) {
         title={t("carpool.pickCorridorTitle")}
         subtitle={t("carpool.pickCorridorSubtitle")}
         onBack={() => navigation.goBack()}
+        onClose={() => navigation.navigate("CarpoolHome")}
       />
 
       {carpool.isLoading && !carpool.corridorsLoaded ? (
@@ -58,7 +53,7 @@ export default function PickCorridor({ navigation }) {
             <ChoiceCard
               key={corridor._id}
               testID={`corridor-${corridor.code}`}
-              accentColor={CORRIDOR_COLORS[corridor.code] || colors.primary}
+              accentColor={corridorColor(corridor.code, colors)}
               title={corridor.name}
               subtitle={t("carpool.stopsCount", { count: corridor.stops?.length || 0 })}
               onPress={() => onSelect(corridor)}
@@ -70,9 +65,10 @@ export default function PickCorridor({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) =>
+  StyleSheet.create({
   screen: { flex: 1 },
   list: { paddingHorizontal: 20, paddingTop: 4 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  empty: { fontSize: 16, color: "#6B7280", textAlign: "center", lineHeight: 22 },
+  empty: { fontSize: 16, color: colors.textSecondary, textAlign: "center", lineHeight: 22 },
 });

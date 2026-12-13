@@ -104,7 +104,7 @@ export default function SosButton({ context = "carpool", tripId = null, bookingI
           contentContainerStyle={[styles.sheet, { backgroundColor: colors.background }]}
         >
           <View style={styles.sheetHeader}>
-            <Icon name="shield" size={26} color="#B3261E" />
+            <Icon name="shield" size={26} color={colors.error} />
             <Text style={[styles.sheetTitle, { color: colors.text }]}>
               {t2("sos.title")}
             </Text>
@@ -113,10 +113,10 @@ export default function SosButton({ context = "carpool", tripId = null, bookingI
           {busy ? (
             <View style={styles.busy}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.busyText}>{t2("sos.sending")}</Text>
+              <Text style={[styles.busyText, { color: colors.textSecondary }]}>{t2("sos.sending")}</Text>
             </View>
           ) : (
-            <Text style={styles.status}>
+            <Text style={[styles.status, { color: colors.text }]}>
               {alert?.failed ? t2("sos.filedOffline") : t2("sos.filed")}
             </Text>
           )}
@@ -156,7 +156,7 @@ export default function SosButton({ context = "carpool", tripId = null, bookingI
               </Text>
             </TouchableOpacity>
           ) : (
-            <Text style={styles.noContacts}>{t2("sos.noContacts")}</Text>
+            <Text style={[styles.noContacts, { color: colors.textSecondary }]}>{t2("sos.noContacts")}</Text>
           )}
 
           <TouchableOpacity
@@ -174,6 +174,8 @@ export default function SosButton({ context = "carpool", tripId = null, bookingI
   );
 }
 
+// The emergency red and the dark contacts button stay fixed on purpose: white on
+// them reads in light and dark mode alike, and SOS must look the same everywhere.
 const styles = StyleSheet.create({
   trigger: {
     flexDirection: "row",
@@ -196,8 +198,8 @@ const styles = StyleSheet.create({
   sheetHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
   sheetTitle: { fontSize: 20, fontWeight: "700" },
   busy: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 18 },
-  busyText: { fontSize: 15, color: "#6B7280" },
-  status: { fontSize: 15, color: "#374151", marginBottom: 18, lineHeight: 21 },
+  busyText: { fontSize: 15 },
+  status: { fontSize: 15, marginBottom: 18, lineHeight: 21 },
   action: {
     flexDirection: "row",
     alignItems: "center",
@@ -210,7 +212,7 @@ const styles = StyleSheet.create({
   police: { backgroundColor: "#B3261E" },
   contacts: { backgroundColor: "#374151" },
   actionText: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  noContacts: { fontSize: 14, color: "#6B7280", textAlign: "center", marginBottom: 12, lineHeight: 20 },
+  noContacts: { fontSize: 14, textAlign: "center", marginBottom: 12, lineHeight: 20 },
   close: { alignItems: "center", paddingVertical: 12 },
   closeText: { fontSize: 16, fontWeight: "600" },
 });

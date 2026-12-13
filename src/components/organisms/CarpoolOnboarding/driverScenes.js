@@ -38,7 +38,7 @@ export const DriverShareScene = ({ active, colors, tr }) => {
           <Car />
         </Mover>
         <View style={[s.wallet, { borderColor: colors.text + "22" }]}>
-          <Icon name="account-balance-wallet" size={26} color="#1F6F43" />
+          <Icon name="account-balance-wallet" size={26} color={colors.successStrong} />
           <Ticker
             progress={progress}
             steps={[
@@ -46,7 +46,7 @@ export const DriverShareScene = ({ active, colors, tr }) => {
               { at: 0.32, text: "+3.000 GNF" },
               { at: 0.62, text: "+6.000 GNF" },
             ]}
-            textStyle={s.walletText}
+            textStyle={[s.walletText, { color: colors.successStrong }]}
           />
         </View>
         <Show progress={progress} from={0.7} style={[s.note, { top: 220 }]}>
@@ -65,7 +65,7 @@ export const DriverSetupScene = ({ active, colors, tr }) => {
     <View style={[s.step, { top, borderColor: colors.text + "22" }]}>
       <Text style={[s.stepText, { color: colors.text }]}>{label}</Text>
       <Pop progress={progress} at={at}>
-        <Icon name="check-circle" size={20} color="#1F6F43" />
+        <Icon name="check-circle" size={20} color={colors.successStrong} />
       </Pop>
     </View>
   );
@@ -131,8 +131,8 @@ export const DriverEveningScene = ({ active, colors, tr }) => {
           {seat(3, false)}
         </Show>
         <Show progress={progress} from={0.44} to={0.62} style={[s.blocked, { top: 190 }]}>
-          <Icon name="block" size={14} color="#B3261E" />
-          <Text style={s.blockedText}>{tr("onbCantGoBelow")}</Text>
+          <Icon name="block" size={14} color={colors.error} />
+          <Text style={[s.blockedText, { color: colors.error }]}>{tr("onbCantGoBelow")}</Text>
         </Show>
         <Show progress={progress} from={0.74} style={[s.note, { top: 236 }]}>
           <Icon name="schedule" size={16} color={colors.primary} />
@@ -190,7 +190,7 @@ export const DriverDayScene = ({ active, colors, tr }) => {
           </View>
         </Show>
         <Pop progress={progress} at={0.86} style={[s.tickBig, { top: 160 }]}>
-          <Icon name="check-circle" size={40} color="#1F6F43" />
+          <Icon name="check-circle" size={40} color={colors.successStrong} />
         </Pop>
         <Finger
           progress={progress}
@@ -222,17 +222,17 @@ export const DriverAfterScene = ({ active, colors, tr }) => {
         {line(tr("onbSummaryBalance"), "600 GNF", 0.35, 106, true)}
         <Show progress={progress} from={0.48} style={[s.gaugeWrap, { top: 150 }]}>
           <View style={[s.gauge, { backgroundColor: colors.text + "18" }]}>
-            <Grow progress={progress} from={0.5} to={0.65} share={0.35} style={s.gaugeFill} />
+            <Grow progress={progress} from={0.5} to={0.65} share={0.35} style={[s.gaugeFill, { backgroundColor: colors.warning }]} />
           </View>
           <Text style={[s.gaugeText, { color: colors.text }]}>{tr("onbBalanceLimit")}</Text>
         </Show>
         <Show progress={progress} from={0.72} style={[s.icons, { top: 236 }]}>
           <View style={s.iconItem}>
-            <Icon name="star" size={20} color="#B45309" />
+            <Icon name="star" size={20} color={colors.ratingStar} />
             <Text style={[s.iconText, { color: colors.text }]}>{tr("onbRateRiders")}</Text>
           </View>
           <View style={s.iconItem}>
-            <Icon name="block" size={20} color="#B3261E" />
+            <Icon name="block" size={20} color={colors.error} />
             <Text style={[s.iconText, { color: colors.text }]}>{tr("onbBlockRider")}</Text>
           </View>
         </Show>
@@ -266,7 +266,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  walletText: { fontSize: 20, fontWeight: "800", color: "#1F6F43", textAlign: "center" },
+  walletText: { fontSize: 20, fontWeight: "800", textAlign: "center" },
   note: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 6 },
   noteText: { flex: 1, fontSize: 11 },
   step: {
@@ -317,7 +317,7 @@ const s = StyleSheet.create({
   seat: { width: 36, height: 32, borderRadius: 8, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   seatText: { fontSize: 14, fontWeight: "700" },
   blocked: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 4 },
-  blockedText: { flex: 1, fontSize: 10, color: "#B3261E" },
+  blockedText: { flex: 1, fontSize: 10 },
   bigButton: {
     position: "absolute",
     left: 20,
@@ -354,7 +354,7 @@ const s = StyleSheet.create({
   summaryValue: { fontSize: 13 },
   gaugeWrap: { position: "absolute", left: 14, right: 14, gap: 6 },
   gauge: { height: 10, borderRadius: 5, overflow: "hidden" },
-  gaugeFill: { height: 10, borderRadius: 5, backgroundColor: "#F59E0B" },
+  gaugeFill: { height: 10, borderRadius: 5 },
   gaugeText: { fontSize: 10 },
   icons: { position: "absolute", left: 14, right: 14, flexDirection: "row", justifyContent: "space-around" },
   iconItem: { alignItems: "center", gap: 4 },

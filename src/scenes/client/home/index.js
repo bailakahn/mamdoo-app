@@ -36,8 +36,10 @@ import {
   useCarpoolOnboarding,
 } from "_hooks";
 import { LoadingV2, Button, Image } from "_atoms";
+import { ModeSwitch } from "_molecules";
 import { Classes } from "_styles";
 import { t, lang } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
 import { defaultNewRide } from "_store/initialState";
 import PopConfirm from "_organisms/PopConfirm";
 import { Mixins } from "../../../styles";
@@ -165,7 +167,7 @@ export default function Home({ navigation, route }) {
   useLanguage();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const location = useLocation();
+  const location = useLocation({ trackSearch: true });
   const theme = useMamdooTheme();
   const user = useUser();
   const ride = useRide();
@@ -753,7 +755,9 @@ export default function Home({ navigation, route }) {
         <View style={{ flex: 1 }}>
           <DrawerItem icon="format-list-text" label={t("account.ridesHistory")} colors={colors} onPress={() => navigateFromDrawer("RidesHistory")} />
           <DrawerItem icon="comment-text-multiple-outline" label={t("account.feedback")} colors={colors} onPress={() => navigateFromDrawer("Feedback")} />
-          <DrawerItem icon="steering" label={t("account.switchToDriver")} colors={colors} onPress={() => { closeDrawer(); app.actions.setApp("partner"); }} />
+          <DrawerItem icon="wallet-outline" label={t("wallet.menu")} colors={colors} onPress={() => navigateFromDrawer("Wallet")} />
+          <DrawerItem icon="gift-outline" label={t("referral.menu")} colors={colors} onPress={() => navigateFromDrawer("Referral")} />
+          <DrawerItem icon="swap-horizontal" label={t("account.changeApp")} colors={colors} onPress={() => { closeDrawer(); app.actions.removeApp(); }} />
 
           {/* Dark mode row */}
           <View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 24 }}>
@@ -768,7 +772,7 @@ export default function Home({ navigation, route }) {
           </View>
 
           <View style={{ marginHorizontal: 24, height: 1, backgroundColor: colors.surfaceVariant ?? "#E5E7EB" }} />
-          <DrawerItem icon="exit-to-app" label={t("account.logout")} colors={colors} destructive onPress={() => { closeDrawer(); user.actions.logout(); }} />
+          <DrawerItem icon="exit-to-app" label={t("account.logout")} colors={colors} destructive onPress={() => { closeDrawer(); confirmLogout(t, user.actions.logout); }} />
         </View>
       </Animated.View>
 
@@ -952,96 +956,25 @@ export default function Home({ navigation, route }) {
   );
 }
 
-// Course | Covoiturage. A segmented control INSIDE the rider journey, not a second
-// app-level switch — the app already has a role chooser on launch, and two things
-// called "switching" would be one too many for a first-time user (§11).
-//
-// Ride-hailing stays the default and the left-hand option: the existing product
-// must not feel demoted by a new one.
-const ModeSwitch = ({ navigation }) => {
-  const { colors } = useTheme();
-  const carpool = useCarpool();
+// Course | Covoiturage on the ride home, where "Course" is always the selected side
+// (this screen is ride-hailing). "Covoiturage" opens the carpool home, which shows
+// the same switch with its own side selected. When carpool is switched off the
+// feature does not exist: no switch, no entry point.
+const RideModeSwitch = ({ navigation }) => {
   const app = useApp();
   const onboarding = useCarpoolOnboarding();
-
-  // When covoiturage is switched off the feature does not exist: no tab, no entry
-  // point, nothing to discover. An entry that leads to "nothing available" is
-  // worse than no entry at all.
   if (!app?.settings?.carpoolEnabled) return null;
-
-  const options = [
-    { key: "course", label: t("carpool.modeCourse"), icon: "local-taxi" },
-    { key: "covoiturage", label: t("carpool.modeCovoiturage"), icon: "groups" },
-  ];
-
-  const onPick = (key) => {
-    carpool.actions.setCarpoolMode(key);
-    // First time on this phone: explain carpooling before showing it.
-    if (key === "covoiturage") navigation.navigate(onboarding.riderSeen ? "CarpoolHome" : "CarpoolOnboarding");
-  };
-
   return (
-    <View style={modeStyles.wrap}>
-      {options.map((option) => {
-        const active = carpool.mode === option.key;
-        return (
-          <TouchableOpacity
-            key={option.key}
-            onPress={() => onPick(option.key)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={option.label}
-            style={[
-              modeStyles.option,
-              {
-                backgroundColor: active ? colors.primary : "transparent",
-              },
-            ]}
-          >
-            <Icon
-              name={option.icon}
-              size={20}
-              color={active ? "#fff" : colors.text}
-            />
-            <Text
-              style={[
-                modeStyles.label,
-                { color: active ? "#fff" : colors.text },
-              ]}
-            >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
+    <ModeSwitch
+      active="course"
+      style={rideModeSwitchStyle}
+      // First time on this phone: explain carpooling before showing it.
+      onCovoiturage={() => navigation.navigate(onboarding.riderSeen ? "CarpoolHome" : "CarpoolOnboarding")}
+    />
   );
 };
 
-const modeStyles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    width: "100%",
-    backgroundColor: "rgba(127,127,127,0.12)",
-    borderRadius: 12,
-    padding: 4,
-    marginTop: 14,
-    gap: 4,
-  },
-  option: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    // Large enough to hit without precision, per §11.
-    height: 46,
-    borderRadius: 9,
-  },
-  // Icon always paired with a word — never icon-only for a primary control.
-  label: { fontSize: 15, fontWeight: "600" },
-});
+const rideModeSwitchStyle = { marginTop: 14 };
 
 const WelcomeView = ({ user, ride, navigation, location, onContentHeight }) => {
   const { colors } = useTheme();
@@ -1117,7 +1050,7 @@ const WelcomeView = ({ user, ride, navigation, location, onContentHeight }) => {
           }}
         />
       </View>
-      <ModeSwitch navigation={navigation} />
+      <RideModeSwitch navigation={navigation} />
       {ride.validCountry ? (
         ride.validWorkingHours ? (
           <View

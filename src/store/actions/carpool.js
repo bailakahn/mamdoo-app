@@ -2,9 +2,6 @@ import types from "../types";
 
 export default function carpoolActions(state, dispatch) {
   return {
-    setCarpoolMode: (mode) => {
-      dispatch({ type: types.SET_CARPOOL_MODE, mode });
-    },
     setCarpoolCorridors: (data) => {
       dispatch({ type: types.SET_CARPOOL_CORRIDORS, data });
     },

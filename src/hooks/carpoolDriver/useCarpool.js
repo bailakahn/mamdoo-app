@@ -41,6 +41,19 @@ export default function useCarpool() {
     return result;
   }, []);
 
+  // Pilot access: "approved" opens the driver space, anything else shows the
+  // waitlist. A network failure counts as approved so an outage never locks out a
+  // driver mid-trip; the server still refuses anyone not let in.
+  const loadAccess = async () => {
+    const result = await getRequest({ method: "GET", endpoint: "carpool/getAccess" }).catch(() => null);
+    return result?.success ? result.status : "approved";
+  };
+
+  const joinWaitlist = async () => {
+    const result = await call({ endpoint: "carpool/joinWaitlist" });
+    return result?.status || null;
+  };
+
   const enroll = async () => {
     const result = await call({ endpoint: "carpool/enrollDriver" });
     if (result) await loadProfile();
@@ -83,6 +96,11 @@ export default function useCarpool() {
     if (result) await loadTemplates();
     return result;
   };
+
+  // The price step of the template form. Silent: a failed preview just leaves the
+  // last one on screen, and the save itself still checks the price.
+  const previewPrice = async (route) =>
+    call({ endpoint: "carpool/previewTemplatePrice", params: route, silent: true });
 
   const deleteTemplate = async (templateId) => {
     const result = await call({
@@ -135,6 +153,51 @@ export default function useCarpool() {
     getRequest({ method: "GET", endpoint: "carpool/getTrip", params: { tripId } }).catch(
       () => null
     );
+
+  // Ratings owed after trips. submitRating resolves to the server result, or
+  // { success: false } on a network error, so the screen can say it failed.
+  const loadPendingRatings = async () => {
+    const result = await getRequest({ method: "GET", endpoint: "carpool/getPendingRatings" }).catch(() => null);
+    return result?.success ? result.pending || [] : null;
+  };
+
+  const submitRating = async ({ tripId, rateeId, score, note }) =>
+    getRequest({
+      method: "POST",
+      endpoint: "carpool/submitRating",
+      params: { tripId, rateeId, score, note: note?.trim() || null },
+    }).catch((err) => ({ success: false, error: err }));
+
+  // A carpool driver registering their ride-hailing vehicle without switching apps.
+  const addRideVehicle = async ({ model, licensePlate, cabTypeId }) =>
+    call({ endpoint: "drivers/addCab", params: { model, licensePlate, cabTypeId } });
+
+  // Account edits. Silent: the screens show the reason next to the field, using
+  // describeError, instead of a generic alert.
+  const editName = async ({ firstName, lastName }) => {
+    const result = await call({ endpoint: "carpool/editDriverName", params: { firstName, lastName }, silent: true });
+    if (result?.success) await loadProfile();
+    return result;
+  };
+
+  const requestPhoneChange = async (phoneNumber) =>
+    call({ endpoint: "carpool/requestPhoneChange", params: { phoneNumber }, silent: true });
+
+  const confirmPhoneChange = async (code) => {
+    const result = await call({ endpoint: "carpool/confirmPhoneChange", params: { code }, silent: true });
+    if (result?.success) await loadProfile();
+    return result;
+  };
+
+  const changePin = async ({ currentPin, newPin }) =>
+    call({ endpoint: "carpool/changePin", params: { currentPin, newPin }, silent: true });
+
+  // Self-declared gender: decides whether women-only trips are allowed.
+  const setGender = async (gender) => {
+    const result = await call({ endpoint: "carpool/setDriverGender", params: { gender } });
+    if (result?.success) await loadProfile();
+    return result;
+  };
 
   const startTrip = async (tripId) =>
     call({ endpoint: "carpool/startTrip", params: { tripId } });
@@ -216,6 +279,23 @@ export default function useCarpool() {
     const code = result?.error?.code || result?.code;
     const map = {
       "errors.carpoolPublicationBlocked": t2("carpoolDriver.errorBlocked"),
+      "errors.carpoolNoRiders": t2("carpoolDriver.noRidersHint"),
+      "errors.phoneTaken": t2("carpoolDriver.errPhoneTaken"),
+      "errors.phoneSame": t2("carpoolDriver.errPhoneSame"),
+      "errors.phoneNumber": t2("carpoolDriver.errPhoneInvalid"),
+      "errors.rateLimited": t2("carpoolDriver.errTooManyCodes"),
+      "errors.smsFailed": t2("carpoolDriver.errSmsFailed"),
+      "errors.codeInvalid": t2("carpoolDriver.errorInvalidCode"),
+      "errors.codeTooManyAttempts": t2("carpoolDriver.errCodeLocked"),
+      "errors.pinWrong": t2("carpoolDriver.errPinWrong"),
+      "errors.pinSame": t2("carpoolDriver.errPinSame"),
+      "errors.pin": t2("carpoolDriver.errPinFormat"),
+      "errors.nameLocked": t2("carpoolDriver.nameLockedHint"),
+      "errors.firstName": t2("carpoolDriver.errName"),
+      "errors.lastName": t2("carpoolDriver.errName"),
+      "errors.carpoolRidersWaiting": t2("carpoolDriver.finishBlockedGeneric"),
+      "errors.carpoolTooEarlyToStart": t2("carpoolDriver.tooEarlyToStart"),
+      "errors.carpoolWomenOnlyDriver": t2("carpoolDriver.womenOnlyDriverError"),
       "errors.carpoolGraceNotElapsed": t2("carpoolDriver.errorGrace"),
       "errors.carpoolNoArrivalRecorded": t2("carpoolDriver.errorNoArrival"),
       "errors.carpoolEnrolmentNotActive": t2("carpoolDriver.errorNotActive"),
@@ -226,10 +306,14 @@ export default function useCarpool() {
       "errors.carpoolNotYourPassenger": t2("carpoolDriver.errorNotYourPassenger"),
       "errors.carpoolSeatsBelowBooked": t2("carpoolDriver.errorSeatsBelowBooked"),
       "errors.carpoolTestTripUsed": t2("carpoolDriver.errorTestTripUsed"),
+      "errors.carpoolPriceAboveCeiling": t2("carpoolDriver.errorPriceAboveCeiling"),
+      "errors.carpoolPriceBelowMinimum": t2("carpoolDriver.errorPriceBelowMinimum"),
+      "errors.carpoolPriceUnavailable": t2("carpoolDriver.errorPriceUnavailable"),
+      "errors.carpoolNoAccess": t2("carpoolDriver.errorNoAccess"),
     };
-    // Server messages for grace countdowns carry the seconds remaining, which is
-    // more useful than any generic copy we could write.
-    return map[code] || result?.error?.message || t2("carpoolDriver.errorGeneric");
+    // Never the server's raw (English, technical) message: unknown codes get the
+    // generic French line. Known codes, grace countdown included, are mapped above.
+    return map[code] || t2("carpoolDriver.errorGeneric");
   };
 
   return {
@@ -239,6 +323,17 @@ export default function useCarpool() {
     documents,
     isLoading,
     actions: {
+      editName,
+      requestPhoneChange,
+      confirmPhoneChange,
+      changePin,
+      describeError: errorMessage,
+      addRideVehicle,
+      loadPendingRatings,
+      submitRating,
+      setGender,
+      loadAccess,
+      joinWaitlist,
       loadProfile,
       enroll,
       saveCar,
@@ -246,6 +341,7 @@ export default function useCarpool() {
       setActiveCar,
       loadTemplates,
       saveTemplate,
+      previewPrice,
       deleteTemplate,
       loadTrips,
       confirmTrip,

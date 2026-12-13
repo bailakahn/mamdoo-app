@@ -8,6 +8,8 @@ import { Button } from "_atoms";
 import { StepHeader } from "_molecules";
 import { useCarpool } from "_hooks/carpoolDriver";
 import { t2 } from "_utils/lang";
+import { dayLabel } from "_utils/carpoolTime";
+import { corridorColor } from "_utils/corridorColor";
 
 // Must match the carpoolDriverFreeSkipHours config (provider).
 const FREE_CANCEL_HOURS = 6;
@@ -89,12 +91,12 @@ export default function CarpoolConfirm({ navigation }) {
       <StepHeader
         title={t2("carpoolDriver.confirmTitle")}
         subtitle={t2("carpoolDriver.confirmSubtitle")}
-        onBack={() => navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" })}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" }))}
       />
 
       {carpool.trips.length === 0 ? (
         <View style={styles.center}>
-          <Icon name="check-circle-outline" size={48} color="#1F6F43" />
+          <Icon name="check-circle-outline" size={48} color={colors.successStrong} />
           <Text style={[styles.doneTitle, { color: colors.text }]}>
             {t2("carpoolDriver.allConfirmed")}
           </Text>
@@ -112,7 +114,10 @@ export default function CarpoolConfirm({ navigation }) {
                 <Text style={[styles.time, { color: colors.text }]}>
                   {formatTime(trip.departureAt)}
                 </Text>
-                <View style={[styles.corridorDot, { backgroundColor: colors.primary }]} />
+                <Text style={[styles.corridor, { color: colors.textSecondary }]}>
+                  {dayLabel(trip.departureAt, t2)}
+                </Text>
+                <View style={[styles.corridorDot, { backgroundColor: corridorColor(trip.corridorId?.code, colors) }]} />
                 <Text style={[styles.corridor, { color: colors.placeholder }]}>
                   {trip.corridorId?.name}
                 </Text>
@@ -161,6 +166,13 @@ export default function CarpoolConfirm({ navigation }) {
                         );
                       })}
                   </View>
+                  <TouchableOpacity
+                    onPress={() => setAdjusting(null)}
+                    accessibilityRole="button"
+                    style={styles.cancelAdjust}
+                  >
+                    <Text style={[styles.link, { color: colors.primary }]}>{t2("carpoolDriver.keepSeats")}</Text>
+                  </TouchableOpacity>
                   {(trip.seatsOffered ?? 0) - (trip.seatsLeft ?? 0) > 0 && (
                     <Text style={[styles.adjustLabel, { color: colors.placeholder }]}>
                       {t2("carpoolDriver.seatsBelowBooked", {
@@ -177,7 +189,7 @@ export default function CarpoolConfirm({ navigation }) {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => onCancel(trip)} disabled={!!busyId}>
-                    <Text style={[styles.link, { color: "#B3261E" }]}>
+                    <Text style={[styles.link, { color: colors.error }]}>
                       {t2("carpoolDriver.notTomorrow")}
                     </Text>
                   </TouchableOpacity>
@@ -192,6 +204,7 @@ export default function CarpoolConfirm({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  cancelAdjust: { minHeight: 44, justifyContent: "center", marginTop: 8 },
   screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 8 },
   doneTitle: { fontSize: 20, fontWeight: "700", marginTop: 8 },

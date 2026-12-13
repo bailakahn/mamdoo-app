@@ -10,7 +10,7 @@ import Icon from "@expo/vector-icons/MaterialIcons";
 // of rules gets skipped, and the point is a nudge, not a contract.
 export default function ConductNote({ text, tone = "neutral" }) {
   const { colors } = useTheme();
-  const accent = tone === "warm" ? "#B45309" : colors.primary;
+  const accent = tone === "warm" ? colors.onWarningContainer : colors.primary;
 
   return (
     <View style={[styles.wrap, { backgroundColor: accent + "12" }]}>

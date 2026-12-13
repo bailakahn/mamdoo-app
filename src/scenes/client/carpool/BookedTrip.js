@@ -1,31 +1,28 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { View, ScrollView, ActivityIndicator, StyleSheet, Alert, Image, Linking, Share } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { Text, useTheme, Switch } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import * as Location from "expo-location";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { StepHeader } from "_molecules";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { SosButton, CarpoolLiveMap } from "_organisms";
+import { SosButton, CarpoolLiveMap, footerButtonProps } from "_organisms";
 import { Button } from "_atoms";
 import { useCarpool, useUser } from "_hooks";
 import useCarpoolLocationTracking from "_hooks/useCarpoolLocationTracking";
 import useCarpoolProxy from "_hooks/useCarpoolProxy";
 import { t } from "_utils/lang";
+import { cashDue, formatGnf as formatPrice } from "_utils/carpoolPrice";
+import { formatTime } from "_utils/carpoolTime";
 import { tripPhase, earliestAtStop, stopsAway, graceEndsAt, lastReachedStop, SOS_PHASES } from "_utils/carpoolTrip";
 import { progressMeters, recentSpeedKmh, etaRange } from "_utils/carpoolRoute";
+import { shortName } from "_utils/personName";
 
 const SAVE_DATA_KEY = "carpool:saveData";
 const LIVE_PHASES = ["onTheWay", "atStop", "aboard"];
+const TRACK_BEFORE_PICKUP_MS = 30 * 60000;
 
-const formatPrice = (value) =>
-  `${String(Math.floor(value || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} GNF`;
-
-const formatTime = (iso) => {
-  const d = new Date(iso);
-  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-};
 
 // §6 requires per-stop times to be shown as WINDOWS, never exact. Conakry traffic
 // is volatile and an exact promise the driver cannot keep destroys trust in both
@@ -154,6 +151,7 @@ const phaseHeader = ({ phase, trip, booking, events, graceMinutes, boardStop, ex
 
 export default function BookedTrip({ navigation, route }) {
   const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const carpool = useCarpool();
   const user = useUser();
@@ -213,14 +211,22 @@ export default function BookedTrip({ navigation, route }) {
     setLoading(false);
   }, [bookingId]);
 
-  // Same trace as the driver side (hooks/carpoolDriver/useCarpoolLocationTracking) —
-  // this half was entirely missing, and co-movement/no-show adjudication needs
-  // both. Matches exactly the window this screen already treats as "with the
-  // driver" for the SOS button below.
+  // Same trace as the driver side (hooks/carpoolDriver/useCarpoolLocationTracking),
+  // needed to settle a disputed no-show. Only while it matters: from 30 minutes
+  // before this rider's pickup until the trip ends, for a live booking. Never
+  // from publication ("confirmed" can be a week ahead).
+  const pickupMs =
+    trip && booking ? new Date(earliestAtStop(trip, booking.boardIndex)).getTime() : null;
+  const trackingActive =
+    !!trip &&
+    ["booked", "aboard"].includes(booking?.status) &&
+    (trip.status === "in_progress" ||
+      (trip.status === "confirmed" && pickupMs != null && now.getTime() >= pickupMs - TRACK_BEFORE_PICKUP_MS));
   useCarpoolLocationTracking({
-    active: ["confirmed", "in_progress"].includes(trip?.status),
+    active: trackingActive,
     tripId: trip?._id,
     bookingId: booking?._id,
+    departureAt: trip?.departureAt,
   });
 
   // Refresh on focus so the rider sees current state after backgrounding the app,
@@ -387,10 +393,27 @@ export default function BookedTrip({ navigation, route }) {
       ? etaRange(targetMeters - (trip?.stopSequence?.[reached]?.distanceFromOriginMeters || 0))
       : null;
 
+  const showArrival =
+    (canConfirmEarly || (trip?.status === "in_progress" && arrivalStopIndex != null)) && !alreadyConfirmedArrival;
+  const footerAction =
+    phase === "cancelled" && booking.status !== "no_show" && trip
+      ? { icon: "magnify", label: t("carpool.findAnotherTrip"), onPress: findAnotherTrip }
+      : phase === "done"
+      ? { icon: "star", label: t("carpool.rateDriver"), onPress: () => navigation.navigate("CarpoolRate") }
+      : showArrival
+      ? {
+          icon: "map-marker-check",
+          label:
+            arrivalStopIndex === booking.boardIndex ? t("carpool.confirmArrivalBoard") : t("carpool.confirmArrivalExit"),
+          onPress: onConfirmArrival,
+          loading: confirmingArrival,
+        }
+      : null;
+
   const onShare = () =>
     Share.share({
       message: t("carpool.shareTripMessage", {
-        driver: [driver?.firstName, driver?.lastName].filter(Boolean).join(" "),
+        driver: shortName(driver),
         car: carText,
         plate: car?.plate || "—",
         from: boardStop?.name,
@@ -423,21 +446,10 @@ export default function BookedTrip({ navigation, route }) {
 
         {/* The driver cancelled, so the rider keeps the same stops and looks for
             another car on the same route rather than starting from scratch. */}
-        {phase === "cancelled" && booking.status !== "no_show" && trip && (
-            <Button
-              mode="contained"
-              icon="magnify"
-              onPress={findAnotherTrip}
-              style={styles.cancelButton}
-              contentStyle={styles.cancelContent}
-            >
-              {t("carpool.findAnotherTrip")}
-            </Button>
-          )}
 
         {!!explanation && (
           <View style={styles.delayBox}>
-            <Icon name="info-outline" size={20} color="#B45309" />
+            <Icon name="info-outline" size={20} color={colors.onWarningContainer} />
             <Text style={styles.delayText}>{explanation}</Text>
           </View>
         )}
@@ -463,10 +475,21 @@ export default function BookedTrip({ navigation, route }) {
               ) : (
                 <Text style={styles.stopHint}>{t("carpool.waitingForCar")}</Text>
               ))}
-            {saveData && <Text style={styles.stopHint}>{t("carpool.saveDataHint")}</Text>}
-            <Button mode="text" icon={saveData ? "map" : "signal-cellular-1"} onPress={toggleSaveData}>
-              {saveData ? t("carpool.liveMode") : t("carpool.saveDataMode")}
-            </Button>
+            {/* A labelled switch: "on" plainly means the live map is shown. The
+                line under it says what each choice costs or gives up. */}
+            <View style={[styles.mapToggle, { borderColor: colors.border }]}>
+              <View style={styles.mapToggleText}>
+                <Text style={[styles.mapToggleLabel, { color: colors.text }]}>{t("carpool.liveMapLabel")}</Text>
+                <Text style={styles.stopHint}>
+                  {saveData ? t("carpool.saveDataHint") : t("carpool.liveMapHint")}
+                </Text>
+              </View>
+              <Switch
+                value={!saveData}
+                onValueChange={toggleSaveData}
+                accessibilityLabel={t("carpool.liveMapLabel")}
+              />
+            </View>
           </View>
         )}
 
@@ -476,7 +499,7 @@ export default function BookedTrip({ navigation, route }) {
               rider boards further along (their own pickup time is just below). */}
           {trip?.stopSequence?.length > 1 && (
             <View style={styles.driverTrip}>
-              <Icon name="route" size={18} color="#6B7280" />
+              <Icon name="route" size={18} color={colors.textSecondary} />
               <Text style={styles.driverTripText}>
                 {t("carpool.driverTrip", {
                   from: trip.stopSequence[0]?.name,
@@ -501,7 +524,7 @@ export default function BookedTrip({ navigation, route }) {
           </View>
           <View style={styles.connector} />
           <View style={styles.stopRow}>
-            <Icon name="flag" size={20} color="#6B7280" />
+            <Icon name="flag" size={20} color={colors.textSecondary} />
             <View style={styles.stopText}>
               <Text style={[styles.stopName, { color: colors.text }]}>
                 {trip?.stopSequence?.[booking.exitIndex]?.name}
@@ -517,14 +540,14 @@ export default function BookedTrip({ navigation, route }) {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>{t("carpool.driverAndCar")}</Text>
           <View style={styles.row}>
-            <Icon name="person" size={20} color="#6B7280" />
+            <Icon name="person" size={20} color={colors.textSecondary} />
             <Text style={styles.rowText}>
-              {driver?.firstName} {driver?.lastName}
+              {shortName(driver)}
             </Text>
           </View>
           {!!car && (
             <View style={styles.row}>
-              <Icon name="directions-car" size={20} color="#6B7280" />
+              <Icon name="directions-car" size={20} color={colors.textSecondary} />
               <Text style={styles.rowText}>
                 {carText} · {car.plate}
               </Text>
@@ -563,9 +586,16 @@ export default function BookedTrip({ navigation, route }) {
         <View style={[styles.priceBox, { backgroundColor: colors.primary + "12" }]}>
           <Text style={styles.priceLabel}>{t("carpool.youPayDriver")}</Text>
           <Text style={[styles.priceValue, { color: colors.primary }]}>
-            {formatPrice(booking.priceGnf)}
+            {formatPrice(cashDue(booking))}
           </Text>
-          <Text style={styles.priceHint}>{t("carpool.payDriverCash")}</Text>
+          {booking.creditAppliedGnf > 0 && (
+            <Text style={styles.priceHint}>
+              {t("carpool.paidWithCredit", { amount: formatPrice(booking.creditAppliedGnf) })}
+            </Text>
+          )}
+          <Text style={styles.priceHint}>
+            {cashDue(booking) === 0 ? t("carpool.payNothingCash") : t("carpool.payDriverCash")}
+          </Text>
         </View>
 
         {/* A rider's own self-reported "I'm here", geolocated and timestamped —
@@ -574,7 +604,7 @@ export default function BookedTrip({ navigation, route }) {
             traces it is one more thing a human can weigh if a dispute happens. */}
         {(canConfirmEarly || (trip?.status === "in_progress" && arrivalStopIndex != null)) && (
           <View style={styles.section}>
-            {alreadyConfirmedArrival ? (
+            {alreadyConfirmedArrival && (
               <View style={styles.confirmedRow}>
                 <Icon name="check-circle" size={18} color={colors.primary} />
                 <Text style={[styles.confirmedText, { color: colors.primary }]}>
@@ -583,37 +613,12 @@ export default function BookedTrip({ navigation, route }) {
                     : t("carpool.arrivalConfirmedExit")}
                 </Text>
               </View>
-            ) : (
-              <Button
-                mode="outlined"
-                icon="map-marker-check"
-                loading={confirmingArrival}
-                disabled={confirmingArrival}
-                onPress={onConfirmArrival}
-                style={[styles.actionBtn, { borderColor: colors.primary }]}
-                contentStyle={styles.actionBtnContent}
-              >
-                {arrivalStopIndex === booking.boardIndex
-                  ? t("carpool.confirmArrivalBoard")
-                  : t("carpool.confirmArrivalExit")}
-              </Button>
             )}
           </View>
         )}
 
         {/* Reachable for the whole time the rider is with the driver, not only
             once something has gone wrong. */}
-        {phase === "done" && (
-          <Button
-            mode="contained"
-            icon="star"
-            onPress={() => navigation.navigate("CarpoolRate")}
-            style={styles.cancelButton}
-            contentStyle={styles.cancelContent}
-          >
-            {t("carpool.rateDriver")}
-          </Button>
-        )}
 
         {/* Shown once the rider is out at the stop or in the car, not while the
             trip is still only a booking. */}
@@ -633,6 +638,7 @@ export default function BookedTrip({ navigation, route }) {
             navigation.navigate("CarpoolReport", {
               tripId: trip?._id,
               bookingId: booking?._id,
+              bookingStatus: booking?.status,
             })
           }
           style={styles.reportButton}
@@ -653,15 +659,40 @@ export default function BookedTrip({ navigation, route }) {
           </Button>
         )}
       </ScrollView>
+
+      {/* The one thing to do now, for this phase of the trip, always at the bottom. */}
+      {!!footerAction && (
+        <View
+          style={[
+            styles.footer,
+            { borderTopColor: colors.divider, paddingBottom: Math.max(insets.bottom + 16, 24) },
+          ]}
+        >
+          <Button
+            {...footerButtonProps}
+            icon={footerAction.icon}
+            loading={footerAction.loading}
+            disabled={footerAction.loading}
+            onPress={footerAction.onPress}
+          >
+            {footerAction.label}
+          </Button>
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) =>
+  StyleSheet.create({
+  footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  mapToggle: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10 },
+  mapToggleText: { flex: 1 },
+  mapToggleLabel: { fontSize: 15, fontWeight: "600" },
   screen: { flex: 1 },
   body: { paddingHorizontal: 20 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  empty: { fontSize: 15, color: "#6B7280", textAlign: "center", lineHeight: 21 },
+  empty: { fontSize: 15, color: colors.textSecondary, textAlign: "center", lineHeight: 21 },
   statusBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -673,10 +704,10 @@ const styles = StyleSheet.create({
   },
   statusTextWrap: { flex: 1 },
   driverTrip: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 14 },
-  driverTripText: { flex: 1, fontSize: 14, color: "#6B7280", lineHeight: 20 },
+  driverTripText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
   etaText: { fontSize: 20, fontWeight: "700", marginBottom: 10 },
   statusText: { fontSize: 17, fontWeight: "600" },
-  statusHint: { fontSize: 14, color: "#6B7280", marginTop: 4, lineHeight: 20 },
+  statusHint: { fontSize: 14, color: colors.textSecondary, marginTop: 4, lineHeight: 20 },
   carPhoto: { width: "100%", height: 160, borderRadius: 12, marginTop: 4, marginBottom: 8 },
   contactRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   contactButton: { borderRadius: 10, flexGrow: 1 },
@@ -684,38 +715,38 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: colors.warningContainer,
     borderRadius: 12,
     padding: 14,
     marginBottom: 14,
   },
-  delayText: { flex: 1, fontSize: 14, color: "#92400E", lineHeight: 20 },
+  delayText: { flex: 1, fontSize: 14, color: colors.onWarningContainer, lineHeight: 20 },
   section: { marginBottom: 20 },
   sectionLabel: {
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.8,
     textTransform: "uppercase",
-    color: "#9CA3AF",
+    color: colors.textSecondary,
     marginBottom: 10,
   },
   stopRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   stopText: { flex: 1 },
   stopName: { fontSize: 17, fontWeight: "600" },
-  stopHint: { fontSize: 14, color: "#6B7280", marginTop: 2 },
-  connector: { width: 2, height: 22, backgroundColor: "#E5E7EB", marginLeft: 9, marginVertical: 4 },
+  stopHint: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
+  connector: { width: 2, height: 22, backgroundColor: colors.divider, marginLeft: 9, marginVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8 },
-  rowText: { fontSize: 16, color: "#374151", flex: 1 },
+  rowText: { fontSize: 16, color: colors.text, flex: 1 },
   priceBox: { borderRadius: 12, padding: 16, alignItems: "center", marginBottom: 20 },
-  priceLabel: { fontSize: 14, color: "#6B7280" },
+  priceLabel: { fontSize: 14, color: colors.textSecondary },
   priceValue: { fontSize: 30, fontWeight: "700", marginVertical: 4 },
-  priceHint: { fontSize: 13, color: "#6B7280" },
+  priceHint: { fontSize: 13, color: colors.textSecondary },
   actionBtn: { borderRadius: 10 },
   actionBtnContent: { height: 48 },
   confirmedRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   confirmedText: { fontSize: 14, fontWeight: "600" },
   sosRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 18 },
-  sosHint: { flex: 1, fontSize: 13, color: "#6B7280", lineHeight: 18 },
+  sosHint: { flex: 1, fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
   reportButton: { marginBottom: 8 },
   cancelButton: { borderRadius: 10 },
   cancelContent: { height: 50 },

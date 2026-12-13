@@ -11,12 +11,16 @@ import { t } from "_utils/lang";
 // rider is. §11 asks for a guided linear flow rather than a dashboard, and
 // progress dots are the cheapest way to say "there are four steps, you are on
 // two" without any reading.
+//
+// onClose shows a ✕ on the right that leaves the whole flow; onBack goes to the
+// previous step. Every step of a multi-step flow passes both.
 export default function StepHeader({
   title,
   subtitle,
   step = null,
   totalSteps = null,
   onBack,
+  onClose,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -52,7 +56,7 @@ export default function StepHeader({
                   styles.dot,
                   {
                     backgroundColor:
-                      index < step ? colors.primary : colors.surfaceVariant ?? "#E5E7EB",
+                      index < step ? colors.primary : colors.divider,
                     width: index === step - 1 ? 22 : 8,
                   },
                 ]}
@@ -61,7 +65,20 @@ export default function StepHeader({
           </View>
         ) : null}
 
-        <View style={styles.back} />
+        {onClose ? (
+          <TouchableOpacity
+            onPress={onClose}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={t("carpool.close")}
+            style={styles.back}
+            testID="step-header-close"
+          >
+            <Icon name="close" size={26} color={colors.text} />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.back} />
+        )}
       </View>
 
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>

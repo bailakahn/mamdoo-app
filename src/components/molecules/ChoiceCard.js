@@ -35,7 +35,7 @@ export default function ChoiceCard({
         styles.card,
         {
           backgroundColor: colors.background,
-          borderColor: selected ? colors.primary : colors.surfaceVariant ?? "#E5E7EB",
+          borderColor: selected ? colors.primary : colors.inputBorder,
           borderWidth: selected ? 2 : 1,
           opacity: disabled ? 0.5 : 1,
         },
@@ -47,7 +47,7 @@ export default function ChoiceCard({
         <View
           style={[
             styles.iconWrap,
-            { backgroundColor: (colors.primary ?? "#000") + "18" },
+            { backgroundColor: colors.primary + "18" },
           ]}
         >
           <Icon name={icon} size={24} color={colors.primary} />

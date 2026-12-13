@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { View, ScrollView } from "react-native";
+import { AppState, View, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -22,6 +22,7 @@ import PartnerRoutes from "./partner";
 import CarpoolDriverRoutes from "./carpoolDriver";
 import AppEntry from "../";
 import { navigationRef } from "./RootNavigation";
+import { sweep as sweepBackgroundLocation } from "_utils/backgroundLocation";
 import { LoadingV2 } from "_atoms";
 import LocationDisclosure from "_components/organisms/LocationDisclosure";
 import MaintenanceMode from "_organisms/MaintenanceMode";
@@ -86,6 +87,19 @@ export default function NavigationRoot({ mode }) {
   useEffect(() => {
     bootstrapStore();
   }, []);
+
+  // Stop background location that should not be running: tasks of an app not in
+  // use (after switching apps or logging out) and carpool tasks whose trip is over.
+  // At launch, on return to the foreground, and when the selected app changes.
+  // Only once the selected app is known, or it would stop everything.
+  useEffect(() => {
+    if (!appLoaded) return;
+    sweepBackgroundLocation(app).catch(() => {});
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") sweepBackgroundLocation(app).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [appLoaded, app]);
 
   // Hide the OS splash screen once all startup gates are satisfied.
   useEffect(() => {

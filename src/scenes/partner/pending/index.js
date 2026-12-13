@@ -1,11 +1,16 @@
-import React from "react";
-import { View, ScrollView, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { View, ScrollView, StyleSheet, RefreshControl } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, useTheme } from "react-native-paper";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { Button } from "_atoms";
-import { useApp, usePartner } from "_hooks";
+import { useApp, usePartner, useLiveStatus } from "_hooks";
+import { LiveStatusNote } from "_molecules";
+import { GoodNews } from "_organisms";
+import DocumentsCard from "./DocumentsCard";
 import { t2 } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
+import { Spacing } from "_styles";
 
 const PENDING_STEPS = ["pendingStepOne", "pendingStepTwo", "pendingStepThree"];
 
@@ -14,6 +19,31 @@ export default function Pending() {
   const app = useApp();
   const partner = usePartner();
   const insets = useSafeAreaInsets();
+  const [approved, setApproved] = useState(null);
+  const [documents, setDocuments] = useState(null);
+  const loadDocuments = () => partner.actions.loadDocumentReviews().then((docs) => docs && setDocuments(docs));
+
+  // Watches for the team's decision. Approval is announced first (GoodNews);
+  // the account is stored on "Commencer", which takes the root to the home.
+  // pending <-> suspended changes are applied straight away.
+  const live = useLiveStatus(async () => {
+    loadDocuments();
+    const data = await partner.actions.peekAccount();
+    if (!data?.status || data.status === partner.partner?.status) return;
+    if (["pending", "suspended", "new"].includes(data.status)) return partner.actions.applyAccount(data);
+    setApproved(data);
+  }, { enabled: !approved });
+
+  if (approved) {
+    return (
+      <GoodNews
+        title={t2("pending.approvedTitle")}
+        body={t2("pending.approvedBody")}
+        action={t2("pending.approvedAction")}
+        onContinue={() => partner.actions.applyAccount(approved)}
+      />
+    );
+  }
 
   const isSuspended = partner.partner?.status === "suspended";
   const ns = isSuspended ? "suspended" : "pending";
@@ -23,7 +53,11 @@ export default function Pending() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.refresh} tintColor={colors.primary} colors={[colors.primary]} />}
+      >
 
         <View style={styles.heroWrap}>
           <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
@@ -52,6 +86,17 @@ export default function Pending() {
           </>
         )}
 
+        {!isSuspended && <DocumentsCard documents={documents} onChanged={loadDocuments} />}
+
+        <LiveStatusNote
+          checkedAt={live.checkedAt}
+          style={styles.note}
+          labels={{
+            justNow: t2("liveStatus.justNow"),
+            minutesAgo: (count) => t2("liveStatus.minutesAgo", { count }),
+            pull: t2("liveStatus.pull"),
+          }}
+        />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
@@ -65,7 +110,7 @@ export default function Pending() {
         </Button>
         <Button
           mode="outlined"
-          onPress={() => partner.actions.logout()}
+          onPress={() => confirmLogout(t2, partner.actions.logout)}
           style={[styles.logoutBtn, { borderColor: colors.error + "50" }]}
           contentStyle={styles.btnContent}
           textColor={colors.error}
@@ -78,6 +123,7 @@ export default function Pending() {
 }
 
 const styles = StyleSheet.create({
+  note: { marginTop: Spacing.layout.sectionGap },
   screen: { flex: 1 },
   scroll: { paddingHorizontal: 24, paddingTop: 40, paddingBottom: 16 },
 

@@ -38,7 +38,8 @@ const resolves = (dict, scope) => {
     if (node == null || typeof node !== "object" || !(part in node)) return false;
     node = node[part];
   }
-  return typeof node === "string";
+  // A plural entry ({ one, other, zero? }) is a valid translation too.
+  return typeof node === "string" || (node != null && typeof node.other === "string");
 };
 
 describe("i18n key completeness", () => {

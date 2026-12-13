@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
 import { useStore } from "_store";
 import { t } from "_utils/lang"; // without this line it didn't work
+import { deviceId } from "_utils/deviceId";
 import { otaHeaders } from "_utils/otaUpdate";
 
 const PROVIDER_URL = process.env.EXPO_PUBLIC_PROVIDER_URL;
@@ -42,6 +43,7 @@ export function useApi() {
         "x-application-version": Application.nativeApplicationVersion,
         "x-build-version": Application.nativeBuildVersion,
         "x-os-type": Platform.OS,
+        ...(deviceId() && { "x-device-id": deviceId() }),
         ...otaHeaders(),
       },
       method,

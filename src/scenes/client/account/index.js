@@ -10,6 +10,7 @@ import {
 } from "react-native-paper";
 import { Classes } from "_styles";
 import { t } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
 import { useApp, useUser, useTheme as useMamdooTheme } from "_hooks";
 import { LoadingV2 } from "_atoms";
 
@@ -48,18 +49,31 @@ export default function AccountScene({ navigation, route }) {
         },
       },
       {
-        title: t("account.switchToDriver"),
-        icon: "steering",
+        title: t("wallet.menu"),
+        icon: "wallet-outline",
         onPress: () => {
-          app.actions.setApp("partner");
+          navigation.navigate("Wallet");
+        },
+      },
+      {
+        title: t("referral.menu"),
+        icon: "gift-outline",
+        onPress: () => {
+          navigation.navigate("Referral");
+        },
+      },
+      {
+        title: t("account.changeApp"),
+        icon: "swap-horizontal",
+        onPress: () => {
+          app.actions.removeApp();
         },
       },
       {
         title: t("account.logout"),
         icon: "exit-to-app",
-        onPress: () => {
-          user.actions.logout();
-        },
+        destructive: true,
+        onPress: () => confirmLogout(t, user.actions.logout),
       },
     ],
     []
@@ -95,12 +109,13 @@ export default function AccountScene({ navigation, route }) {
             <Divider />
           </View>
           <View>
-            {menu.map(({ title, icon, onPress }, i) => (
+            {menu.map(({ title, icon, onPress, destructive }, i) => (
               <View key={i}>
                 <List.Item
                   title={title}
+                  titleStyle={destructive ? { color: colors.error, fontWeight: "600" } : undefined}
                   left={(props) => (
-                    <List.Icon {...props} icon={icon} color={colors.primary} />
+                    <List.Icon {...props} icon={icon} color={destructive ? colors.error : colors.primary} />
                   )}
                   onPress={onPress}
                   style={Classes.menuItem(colors)}

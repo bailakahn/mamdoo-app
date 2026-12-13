@@ -3,7 +3,6 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import HomeStack from "./stacks/Home";
 import AccountStack from "./stacks/Account";
 import AuthtStack from "./stacks/Auth";
-import VerificationStack from "./stacks/Verification";
 import OnboardingStack from "./stacks/Onboarding";
 import { useTheme } from "@react-navigation/native";
 import { useUser, useLocation } from "_hooks";
@@ -33,8 +32,11 @@ export default function MainTabs({ role }) {
 
   if (!appLaunched) return <OnboardingStack />;
 
-  return user.user?.accessToken ? (
-    user.user?.verified ? (
+  // A session is only stored once signed in (PIN or SMS code). An unverified one
+  // can only be left from the old sign-up, which stored it before the code: it
+  // goes back to the number step, and signing up again replaces that account.
+  return user.user?.accessToken && user.user?.verified ? (
+    (
       (app?.settings?.prelaunchMode?.active ||
         app?.settings?.clientAppDisabled?.active) &&
       !user.user.isAdmin ? (
@@ -83,8 +85,6 @@ export default function MainTabs({ role }) {
           />
         </Stack.Navigator>
       )
-    ) : (
-      <VerificationStack />
     )
   ) : (
     <AuthtStack />

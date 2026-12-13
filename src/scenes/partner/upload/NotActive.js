@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme, Text } from "react-native-paper";
 import Icon from "@expo/vector-icons/MaterialIcons";
 import { t2 } from "_utils/lang";
+import { confirmLogout } from "_utils/confirmLogout";
 import { Button, LoadingV2 } from "_atoms";
 import { usePartner } from "_hooks";
 
@@ -62,7 +63,7 @@ export default function NotActive({ navigation }) {
 
         <Button
           mode="outlined"
-          onPress={() => partner.actions.logout()}
+          onPress={() => confirmLogout(t2, partner.actions.logout)}
           style={[styles.logoutBtn, { borderColor: colors.error + "60" }]}
           contentStyle={styles.btnContent}
           textColor={colors.error}

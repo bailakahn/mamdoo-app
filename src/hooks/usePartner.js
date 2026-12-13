@@ -274,6 +274,11 @@ export default function usePartner() {
       });
   };
 
+  // For screens that watch for a decision (useLiveStatus): reads the account
+  // without storing it and, unlike refresh, never signs out on a network error.
+  const peekAccount = () => getRequest({ method: "GET", endpoint: "drivers/refresh" }).catch(() => null);
+  const applyAccount = (data) => data && setPartner({ ...partner, ...data });
+
   const deleteAccount = () => {
     setIsLoading(true);
     setFormError(false);
@@ -417,6 +422,13 @@ export default function usePartner() {
       });
   };
 
+  // Each document with the team's decision ({ status, reason } or null), for the
+  // "Vos documents" card while the account is reviewed. Never throws.
+  const loadDocumentReviews = () =>
+    getRequest({ method: "GET", endpoint: "drivers/documents" })
+      .then((data) => data?.documents || null)
+      .catch(() => null);
+
   const loadDocumentState = async () => {
     try {
       const data = await getRequest({
@@ -525,6 +537,9 @@ export default function usePartner() {
       getRidesHistory,
       getMoreRidesHistory,
       logout,
+      loadDocumentReviews,
+      peekAccount,
+      applyAccount,
       refresh,
       deleteAccount,
       updateLocation,

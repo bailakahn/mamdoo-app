@@ -7,8 +7,11 @@ import {
   DocumentsScene,
   AddRideVehicleScene,
   OnboardingScene,
+  EditProfileScene,
+  ChangePhoneScene,
+  ChangePinScene,
 } from "_scenes/carpoolDriver";
-import { EmergencyContactsScreen } from "_organisms";
+import { EmergencyContactsScreen, ReferralScreen } from "_organisms";
 
 const Stack = createStackNavigator();
 
@@ -24,6 +27,10 @@ export default function AccountTabStack() {
       <Stack.Screen name="Documents" component={DocumentsScene} />
       <Stack.Screen name="AddRideVehicle" component={AddRideVehicleScene} />
       <Stack.Screen name="EmergencyContacts" component={EmergencyContactsScreen} />
+      <Stack.Screen name="Referral" component={ReferralScreen} />
+      <Stack.Screen name="CarpoolEditProfile" component={EditProfileScene} />
+      <Stack.Screen name="CarpoolChangePhone" component={ChangePhoneScene} />
+      <Stack.Screen name="CarpoolChangePin" component={ChangePinScene} />
       <Stack.Screen name="CarpoolOnboarding" component={OnboardingScene} />
     </Stack.Navigator>
   );

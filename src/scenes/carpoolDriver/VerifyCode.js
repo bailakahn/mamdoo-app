@@ -1,116 +1,78 @@
 import React, { useEffect, useState } from "react";
-import { View, ScrollView, StyleSheet } from "react-native";
-import { Text, useTheme, TextInput as PaperInput } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "_atoms";
-import { StepHeader } from "_molecules";
+import { CodeStep } from "_organisms";
+import { useApp } from "_hooks";
 import { useCarpoolAuth } from "_hooks/carpoolDriver";
 import { t2 } from "_utils/lang";
+import { formatPhone } from "_utils/phone";
 
-// Proves whoever is holding this phone right now actually owns the number —
-// true whether the number belongs to a brand new human or an existing ride
-// driver reusing their identity for covoiturage. What happens after differs:
-// a returning driver goes straight to Home; a new one still needs a name and a
-// pin, decided by needsProfile on the session this screen already has.
-const RESEND_GAP_SECONDS = 30;
+const codeOf = (result) => result?.code || result?.error?.code;
+const errorText = (result) => t2(codeOf(result) || "carpoolDriver.errorGeneric");
 
-export default function CarpoolVerifyCode({ navigation }) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+// The SMS code, for a sign-in ("signin": a good code signs in and the root moves
+// on) or a forgotten PIN ("reset": a good code opens NewPin). The ticket from
+// the previous step is a route param; without one, start again from the number.
+export default function CarpoolVerifyCode({ navigation, route }) {
+  const app = useApp();
   const carpoolAuth = useCarpoolAuth();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
-  // Seconds before another code can be asked for; starts at 30 because sign-up
-  // has just sent one.
-  const [resendIn, setResendIn] = useState(RESEND_GAP_SECONDS);
+  const { purpose = "signin", phoneNumber, resendAfterSeconds } = route?.params || {};
+  const reset = purpose === "reset";
+  const [ticket, setTicket] = useState(route?.params?.ticket || null);
+  const changeNumber = () => navigation.navigate("Signup");
 
   useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
+    if (!ticket) changeNumber();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const onResend = async () => {
-    setError(null);
-    const result = await carpoolAuth.actions.resendCode();
-    if (result?.success) {
-      setNotice(t2("carpoolDriver.codeResent"));
-      setResendIn(result.resendAfterSeconds || RESEND_GAP_SECONDS);
-    } else {
-      setError(t2(result?.code || result?.error?.code || "carpoolDriver.errorGeneric"));
+  const onVerify = async (code) => {
+    const result = await carpoolAuth.actions.verifyCode(ticket, code);
+    if (result?.success && result.resetTicket) {
+      navigation.navigate("NewPin", { resetTicket: result.resetTicket });
+      return null;
     }
+    if (codeOf(result) === "errors.signinExpired") return changeNumber();
+    // The root only swaps stacks for a complete session. A new driver stays in
+    // this stack (React Navigation ignores a new initialRouteName once mounted),
+    // so the profile step is opened from here.
+    if (result?.success && result.needsProfile) {
+      navigation.reset({ index: 0, routes: [{ name: "CompleteProfile" }] });
+      return null;
+    }
+    return result?.success ? null : errorText(result);
   };
 
-  // No explicit navigation on success: this screen lives in the Auth stack,
-  // which the root only renders while the session is incomplete. Verifying
-  // updates that session, the root re-evaluates, and it swaps to whichever is
-  // next — CompleteProfile for a new driver, the Home tabs for a returning one.
-  const onSubmit = async () => {
-    setError(null);
-    setNotice(null);
-    const result = await carpoolAuth.actions.verifyCode(code);
-    if (!result?.success) {
-      setError(t2(result?.code || "carpoolDriver.errorInvalidCode"));
+  const onResend = async () => {
+    const result = await carpoolAuth.actions.resendCode(ticket);
+    if (result?.success) {
+      setTicket(result.ticket);
+      return { resendAfterSeconds: result.resendAfterSeconds };
     }
+    if (codeOf(result) === "errors.signinExpired") changeNumber();
+    return { error: errorText(result) };
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StepHeader
-        title={t2("carpoolDriver.verifyTitle")}
-        subtitle={t2("carpoolDriver.verifySubtitle")}
-        onBack={() => navigation.goBack()}
-      />
-
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          { paddingBottom: Math.max(insets.bottom + 24, 32) },
-        ]}
-      >
-        <PaperInput
-          mode="outlined"
-          label={t2("carpoolDriver.code")}
-          value={code}
-          onChangeText={(v) => setCode(v.replace(/\D/g, ""))}
-          keyboardType="number-pad"
-          maxLength={6}
-          style={styles.input}
-        />
-
-        {!!error && (
-          <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
-        )}
-        {!!notice && !error && (
-          <Text style={[styles.error, { color: colors.primary }]}>{notice}</Text>
-        )}
-
-        <Button
-          mode="contained"
-          onPress={onSubmit}
-          disabled={code.length < 4}
-          loading={carpoolAuth.isLoading}
-          style={styles.button}
-        >
-          {t2("carpoolDriver.continue")}
-        </Button>
-
-        <Button mode="text" onPress={onResend} disabled={resendIn > 0} style={styles.button}>
-          {resendIn > 0
-            ? t2("carpoolDriver.resendCodeIn", { seconds: resendIn })
-            : t2("carpoolDriver.resendCode")}
-        </Button>
-      </ScrollView>
-    </View>
+    <CodeStep
+      {...(!reset && { step: 2, totalSteps: 3 })}
+      testIDPrefix="carpool-verify"
+      resendAfterSeconds={resendAfterSeconds}
+      labels={{
+        title: t2(reset ? "carpoolDriver.forgotPinTitle" : "carpoolDriver.verifyTitle"),
+        subtitle: phoneNumber
+          ? t2("carpoolDriver.verifySubtitleTo", { phone: formatPhone(phoneNumber) })
+          : t2("carpoolDriver.verifySubtitle"),
+        continue: t2("carpoolDriver.continue"),
+        resend: t2("carpoolDriver.resendCode"),
+        resendIn: (seconds) => t2("carpoolDriver.resendCodeIn", { seconds }),
+        resent: t2("carpoolDriver.codeResent"),
+        changeNumber: t2("carpoolDriver.changeNumber"),
+      }}
+      busy={carpoolAuth.isLoading}
+      onVerify={onVerify}
+      onResend={onResend}
+      onBack={() => (reset ? navigation.goBack() : changeNumber())}
+      onChangeNumber={reset ? null : changeNumber}
+      onClose={() => app.actions.removeApp()}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  body: { paddingHorizontal: 24 },
-  input: { width: "100%" },
-  error: { fontSize: 13, marginTop: 10 },
-  button: { width: "100%", marginTop: 20 },
-});

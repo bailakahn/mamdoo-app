@@ -3,12 +3,6 @@ import { carpool, defaultCarpoolSearch } from "../initialState";
 
 export default (state = carpool, action) => {
   switch (action.type) {
-    // "course" (ride-hailing) or "covoiturage". A mode within the rider journey,
-    // deliberately NOT a second app-level role switch — the app already has one of
-    // those and two would mean two different things called "switching".
-    case types.SET_CARPOOL_MODE:
-      return { ...state, mode: action.mode };
-
     case types.SET_CARPOOL_CORRIDORS:
       return {
         ...state,

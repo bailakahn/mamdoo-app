@@ -40,7 +40,7 @@ export const RiderWhatScene = ({ active, colors, tr }) => {
         >
           <Car color={CORRIDOR.red} />
         </Mover>
-        <Pop progress={progress} at={0.5} style={s.priceTag}>
+        <Pop progress={progress} at={0.5} style={[s.priceTag, { backgroundColor: colors.surface }]}>
           <Text style={[s.priceOld, { color: colors.text }]}>{tr("onbTaxiPrice")}</Text>
           <Text style={[s.priceNew, { color: colors.primary }]}>{tr("onbSeatPrice")}</Text>
         </Pop>
@@ -71,7 +71,7 @@ export const RiderBookScene = ({ active, colors, tr }) => {
               key={i}
               style={[s.dayChip, { borderColor: colors.primary, backgroundColor: i === 3 ? colors.primary : "transparent" }]}
             >
-              <Text style={{ fontSize: 10, color: i === 3 ? "#fff" : colors.text }}>{tr(`onbDay${i}`)}</Text>
+              <Text style={{ fontSize: 10, color: i === 3 ? colors.white : colors.text }}>{tr(`onbDay${i}`)}</Text>
             </View>
           ))}
         </Show>
@@ -83,7 +83,7 @@ export const RiderBookScene = ({ active, colors, tr }) => {
           <Text style={s.bookText}>{tr("onbBookSeat")}</Text>
         </Show>
         <Pop progress={progress} at={0.7} style={[s.tick, { top: 218 }]}>
-          <Icon name="check-circle" size={34} color="#1F6F43" />
+          <Icon name="check-circle" size={34} color={colors.successStrong} />
         </Pop>
         <Show progress={progress} from={0.8} style={[s.saved, { top: 268 }]}>
           <Icon name="bookmark" size={14} color={colors.primary} />
@@ -121,8 +121,8 @@ export const RiderOnTimeScene = ({ active, colors, tr }) => {
         <Mover progress={progress} points={[{ x: 0, y: 130, at: 0 }, { x: 116, y: 130, at: 0.35 }]}>
           <Car color={CORRIDOR.red} />
         </Mover>
-        <Show progress={progress} from={0.38} style={[s.countdownBox, { top: 172, backgroundColor: "#FEF3C7" }]}>
-          <Icon name="timer" size={18} color="#92400E" />
+        <Show progress={progress} from={0.38} style={[s.countdownBox, { top: 172, backgroundColor: colors.warningContainer }]}>
+          <Icon name="timer" size={18} color={colors.onWarningContainer} />
           <Ticker
             progress={progress}
             steps={[
@@ -131,11 +131,11 @@ export const RiderOnTimeScene = ({ active, colors, tr }) => {
               { at: 0.62, text: "1:00" },
               { at: 0.74, text: "0:00" },
             ]}
-            textStyle={s.countdown}
+            textStyle={[s.countdown, { color: colors.onWarningContainer }]}
           />
         </Show>
         <Show progress={progress} from={0.78} style={[s.note, { top: 236 }]}>
-          <Icon name="event-available" size={16} color="#1F6F43" />
+          <Icon name="event-available" size={16} color={colors.successStrong} />
           <Text style={[s.noteText, { color: colors.text }]}>{tr("onbFreeCancel")}</Text>
         </Show>
       </View>
@@ -204,9 +204,9 @@ export const RiderSafetyScene = ({ active, colors, tr }) => {
           </View>
         </View>
         {badge("verified-user", tr("onbVerified"), 0.15, 132)}
-        {badge("sos", "SOS", 0.32, 170, "#B3261E")}
+        {badge("sos", "SOS", 0.32, 170, colors.error)}
         {badge("share", tr("onbShareTrip"), 0.49, 208)}
-        {badge("female", tr("onbWomenOnly"), 0.66, 246, "#9D174D")}
+        {badge("female", tr("onbWomenOnly"), 0.66, 246, colors.onWomenOnlyContainer)}
       </View>
     </PhoneFrame>
   );
@@ -289,7 +289,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  countdown: { fontSize: 24, fontWeight: "800", color: "#92400E", fontVariant: ["tabular-nums"] },
+  countdown: { fontSize: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
   note: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 6 },
   noteText: { flex: 1, fontSize: 11 },
   push: {

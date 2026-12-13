@@ -29,6 +29,7 @@ export default function PickDirection({ navigation }) {
         title={t("carpool.pickDirectionTitle")}
         subtitle={corridor?.name}
         onBack={() => navigation.goBack()}
+        onClose={() => navigation.navigate("CarpoolHome")}
       />
 
       <View style={[styles.list, { paddingBottom: Math.max(insets.bottom + 16, 28) }]}>

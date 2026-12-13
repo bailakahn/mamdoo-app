@@ -18,11 +18,16 @@ import { Button } from "_atoms";
 import { ConductNote } from "_molecules";
 import { SosButton } from "_organisms";
 import { useCarpool, useCarpoolAuth } from "_hooks/carpoolDriver";
-import useCarpoolLocationTracking from "_hooks/carpoolDriver/useCarpoolLocationTracking";
+import useCarpoolLocationTracking, { stopCarpoolDriverTracking } from "_hooks/carpoolDriver/useCarpoolLocationTracking";
 import useCarpoolProxy from "_hooks/carpoolDriver/useCarpoolProxy";
 import useDriverPosition from "_hooks/carpoolDriver/useDriverPosition";
 import { stopPoint, haversineMeters as metersBetween, etaRange } from "_utils/carpoolRoute";
-import { t2 } from "_utils/lang";
+import { t, t2 } from "_utils/lang";
+import { formatGnf, cashDue } from "_utils/carpoolPrice";
+import { shortName } from "_utils/personName";
+import { dayLabel, formatTime as formatClock } from "_utils/carpoolTime";
+
+const START_WINDOW_MS = 60 * 60000;
 
 const formatTime = (iso) => {
   const d = new Date(iso);
@@ -73,7 +78,7 @@ export default function CarpoolDayOf({ navigation, route }) {
   // The GPS trace that makes automatic dispute adjudication possible — only
   // while this trip is actually running, not for however long the driver
   // happens to have the app open.
-  useCarpoolLocationTracking({ active: trip?.status === "in_progress", tripId });
+  useCarpoolLocationTracking({ active: trip?.status === "in_progress", tripId, departureAt: trip?.departureAt });
 
   // Stops where someone still gets on or off, in route order. The simulator drives
   // to these, and the "car is near" push is sent for the boarding ones.
@@ -210,6 +215,13 @@ export default function CarpoolDayOf({ navigation, route }) {
   // countdown; at zero it taps "I have arrived" for the driver, unless they said
   // "not yet" for this stop.
   const [clock, setClock] = useState(Date.now());
+  // Starting opens 60 minutes before departure, as the provider enforces; a slow
+  // tick is enough to unlock the button on time.
+  const [startTick, setStartTick] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setStartTick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
   const [autoArriveAt, setAutoArriveAt] = useState(null);
   const notYetStopsRef = useRef(new Set());
   useEffect(() => {
@@ -255,9 +267,11 @@ export default function CarpoolDayOf({ navigation, route }) {
 
   const onStart = async () => {
     setBusy(true);
-    const result = await carpool.actions.startTrip(tripId);
+    await carpool.actions.startTrip(tripId);
     setBusy(false);
-    if (result) await load();
+    // Reload either way: if the last rider cancelled meanwhile, the screen
+    // switches to "nobody booked" instead of keeping a Start that can't work.
+    await load();
   };
 
   const onArrive = async () => {
@@ -304,7 +318,7 @@ export default function CarpoolDayOf({ navigation, route }) {
     Alert.alert(
       t2("carpoolDriver.noShowTitle"),
       t2("carpoolDriver.noShowBody", {
-        name: `${booking.rider?.firstName || ""} ${booking.rider?.lastName || ""}`.trim(),
+        name: shortName(booking.rider),
       }),
       [
         { text: t2("carpoolDriver.wait"), style: "cancel" },
@@ -328,7 +342,7 @@ export default function CarpoolDayOf({ navigation, route }) {
   // Refusing to carry someone again. Confirmed twice over: a dialog here, and a
   // server-side check that they actually travelled with this driver.
   const onBlock = (booking) => {
-    const name = `${booking.rider?.firstName || ""} ${booking.rider?.lastName || ""}`.trim();
+    const name = shortName(booking.rider);
     Alert.alert(
       t2("carpoolDriver.blockTitle", { name }),
       t2("carpoolDriver.blockBody"),
@@ -363,6 +377,8 @@ export default function CarpoolDayOf({ navigation, route }) {
           const result = await carpool.actions.completeTrip(tripId);
           setBusy(false);
           if (result) {
+            // The trip is over: GPS off now, not whenever this screen re-renders.
+            await stopCarpoolDriverTracking();
             navigation.navigate("CarpoolTripSummary", { summary: result });
           }
         },
@@ -415,15 +431,26 @@ export default function CarpoolDayOf({ navigation, route }) {
   const graceRemaining = graceEndsAt ? graceEndsAt - now : null;
   const graceOpen = graceRemaining != null && graceRemaining > 0;
   const notStarted = trip.status === "confirmed";
+  const bookedCount = manifest.filter((b) => b.status === "booked").length;
+  const startOpensAt = new Date(trip.departureAt).getTime() - START_WINDOW_MS;
+  const hasRiders = notStarted && bookedCount > 0;
+  const canStart = hasRiders && startTick >= startOpensAt;
+  const inProgress = trip.status === "in_progress";
+  // Riders neither aboard nor marked absent: the trip cannot be closed over them.
+  const waitingCount = inProgress ? bookedCount : 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity
-          onPress={() => navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" })}
+          onPress={() =>
+            navigation.canGoBack()
+              ? navigation.goBack()
+              : navigation.navigate("HomeTab", { screen: "CarpoolDriverHome" })
+          }
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityRole="button"
-          accessibilityLabel={t2("carpoolDriver.close")}
+          accessibilityLabel={t("carpool.back")}
         >
           <Icon name="arrow-back" size={26} color={colors.text} />
         </TouchableOpacity>
@@ -441,30 +468,27 @@ export default function CarpoolDayOf({ navigation, route }) {
           { paddingBottom: Math.max(insets.bottom + 24, 32) },
         ]}
       >
-        {notStarted ? (
+        {notStarted && bookedCount === 0 ? (
+          <View style={styles.startBox}>
+            <Icon name="event-busy" size={48} color={colors.placeholder} />
+            <Text style={[styles.startTitle, { color: colors.text }]}>
+              {t2("carpoolDriver.noRidersTitle")}
+            </Text>
+            <Text style={[styles.startHint, { color: colors.placeholder }]}>
+              {t2("carpoolDriver.noRidersHint")}
+            </Text>
+          </View>
+        ) : notStarted ? (
           <View style={styles.startBox}>
             <Icon name="play-circle-outline" size={48} color={colors.primary} />
             <Text style={[styles.startTitle, { color: colors.text }]}>
               {t2("carpoolDriver.readyToGo")}
             </Text>
             <Text style={[styles.startHint, { color: colors.placeholder }]}>
-              {t2("carpoolDriver.ridersWaiting", {
-                count: manifest.filter((b) => b.status === "booked").length,
-              })}
+              {t2("carpoolDriver.ridersWaiting", { count: bookedCount })}
             </Text>
 
             <ConductNote text={t2("carpoolDriver.conductDriver")} />
-            <Button
-              mode="contained"
-              icon="play"
-              loading={busy}
-              disabled={busy}
-              onPress={onStart}
-              style={styles.bigButton}
-              contentStyle={styles.bigButtonContent}
-            >
-              {t2("carpoolDriver.startTrip")}
-            </Button>
           </View>
         ) : (
           <>
@@ -482,16 +506,16 @@ export default function CarpoolDayOf({ navigation, route }) {
 
               {graceOpen && (
                 <View style={styles.graceRow}>
-                  <Icon name="timer" size={20} color="#92400E" />
-                  <Text style={styles.graceText}>
+                  <Icon name="timer" size={20} color={colors.onWarningContainer} />
+                  <Text style={[styles.graceText, { color: colors.onWarningContainer }]}>
                     {t2("carpoolDriver.graceRunning", { time: mmss(graceRemaining) })}
                   </Text>
                 </View>
               )}
               {graceRemaining != null && !graceOpen && (
                 <View style={styles.graceRow}>
-                  <Icon name="timer-off" size={20} color="#B3261E" />
-                  <Text style={[styles.graceText, { color: "#B3261E" }]}>
+                  <Icon name="timer-off" size={20} color={colors.error} />
+                  <Text style={[styles.graceText, { color: colors.error }]}>
                     {t2("carpoolDriver.graceOver")}
                   </Text>
                 </View>
@@ -538,7 +562,7 @@ export default function CarpoolDayOf({ navigation, route }) {
             {!graceEndsAt && !autoArriveAt && (boardingHere.length > 0 || leavingHere.length > 0) && (
               <>
                 {nearStop && (
-                  <View style={styles.nearStopHint}>
+                  <View style={[styles.nearStopHint, { backgroundColor: colors.primary + "14" }]}>
                     <Icon name="near-me" size={18} color={colors.primary} />
                     <Text style={[styles.nearStopHintText, { color: colors.primary }]}>
                       {t2("carpoolDriver.nearStopHint")}
@@ -568,13 +592,39 @@ export default function CarpoolDayOf({ navigation, route }) {
                   <View key={booking._id} style={[styles.riderCard, { borderColor: colors.border }]}>
                     <View style={styles.riderRow}>
                       <Icon name="person" size={22} color={colors.placeholder} />
-                      <Text style={[styles.riderName, { color: colors.text }]}>
-                        {booking.rider?.firstName} {booking.rider?.lastName}
-                      </Text>
-                      <Text style={[styles.riderTo, { color: colors.placeholder }]}>
-                        → {stops[booking.exitIndex]?.name}
-                      </Text>
+                      <View style={styles.riderText}>
+                        <Text style={[styles.riderName, { color: colors.text }]}>
+                          {shortName(booking.rider)}
+                        </Text>
+                        <Text style={[styles.riderTo, { color: colors.placeholder }]}>
+                          → {stops[booking.exitIndex]?.name}
+                        </Text>
+                      </View>
+                      {!!booking.rider?.phoneNumber && (
+                        <TouchableOpacity
+                          onPress={() => Linking.openURL(`tel:${booking.rider.phoneNumber}`).catch(() => {})}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={t2("carpoolDriver.callRider", { name: shortName(booking.rider) })}
+                          style={[styles.callButton, { borderColor: colors.primary }]}
+                          testID={`call-rider-${booking._id}`}
+                        >
+                          <Icon name="phone" size={20} color={colors.primary} />
+                        </TouchableOpacity>
+                      )}
                     </View>
+                    {/* With Mamdoo credit the rider pays less in cash; Mamdoo
+                        pays the difference back on the driver's account. */}
+                    <Text style={[styles.cashToCollect, { color: colors.text }]}>
+                      {booking.creditAppliedGnf > 0 && cashDue(booking) === 0
+                        ? t2("carpoolDriver.collectNothing", { credit: formatGnf(booking.creditAppliedGnf) })
+                        : booking.creditAppliedGnf > 0
+                        ? t2("carpoolDriver.collectWithCredit", {
+                            cash: formatGnf(cashDue(booking)),
+                            credit: formatGnf(booking.creditAppliedGnf),
+                          })
+                        : t2("carpoolDriver.collectCash", { cash: formatGnf(cashDue(booking)) })}
+                    </Text>
 
                     <View style={styles.riderActions}>
                       <Button
@@ -595,9 +645,9 @@ export default function CarpoolDayOf({ navigation, route }) {
                         // not there to press.
                         disabled={busy || !graceEndsAt || graceOpen}
                         onPress={() => onNoShow(booking)}
-                        style={styles.noShowButton}
+                        style={[styles.noShowButton, { borderColor: colors.error }]}
                         contentStyle={styles.riderButtonContent}
-                        textColor="#B3261E"
+                        textColor={colors.error}
                       >
                         {t2("carpoolDriver.noShow")}
                       </Button>
@@ -616,7 +666,7 @@ export default function CarpoolDayOf({ navigation, route }) {
                   <View key={booking._id} style={styles.riderRowPlain}>
                     <Icon name="flag" size={20} color={colors.placeholder} />
                     <Text style={[styles.riderName, { color: colors.text }]}>
-                      {booking.rider?.firstName} {booking.rider?.lastName}
+                      {shortName(booking.rider)}
                     </Text>
                     <TouchableOpacity
                       onPress={() => onBlock(booking)}
@@ -624,7 +674,7 @@ export default function CarpoolDayOf({ navigation, route }) {
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.blockLink}>{t2("carpoolDriver.block")}</Text>
+                      <Text style={[styles.blockLink, { color: colors.error }]}>{t2("carpoolDriver.block")}</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -737,7 +787,7 @@ export default function CarpoolDayOf({ navigation, route }) {
                     >
                       <Text
                         style={{
-                          color: position.simulator.multiplier === multiplier ? "#fff" : colors.text,
+                          color: position.simulator.multiplier === multiplier ? colors.white : colors.text,
                           fontWeight: "600",
                         }}
                       >
@@ -749,20 +799,45 @@ export default function CarpoolDayOf({ navigation, route }) {
               </View>
             )}
 
-            <Button
-              mode="contained"
-              icon="flag-checkered"
-              loading={busy}
-              disabled={busy}
-              onPress={onComplete}
-              style={[styles.bigButton, { backgroundColor: "#1F6F43" }]}
-              contentStyle={styles.bigButtonContent}
-            >
-              {t2("carpoolDriver.finishTrip")}
-            </Button>
           </>
         )}
       </ScrollView>
+
+      {/* The one action that moves the trip on — start, or finish — always at
+          the bottom, never scrolled away under the route overview. */}
+      {(hasRiders || inProgress) && (
+        <View
+          style={[
+            styles.footer,
+            { borderTopColor: colors.divider, backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom + 16, 24) },
+          ]}
+        >
+          {hasRiders && !canStart && (
+            <Text style={[styles.footerNote, { color: colors.textSecondary }]}>
+              {t2("carpoolDriver.startOpensAt", {
+                day: dayLabel(startOpensAt, t).toLowerCase(),
+                time: formatClock(new Date(startOpensAt).toISOString()),
+              })}
+            </Text>
+          )}
+          {inProgress && waitingCount > 0 && (
+            <Text style={[styles.footerNote, { color: colors.textSecondary }]}>
+              {t2("carpoolDriver.finishBlocked", { count: waitingCount })}
+            </Text>
+          )}
+          <Button
+            mode="contained"
+            icon={hasRiders ? "play" : "flag-checkered"}
+            loading={busy}
+            disabled={busy || (hasRiders && !canStart) || (inProgress && waitingCount > 0)}
+            onPress={hasRiders ? onStart : onComplete}
+            style={styles.footerButton}
+            contentStyle={styles.bigButtonContent}
+          >
+            {hasRiders ? t2("carpoolDriver.startTrip") : t2("carpoolDriver.finishTrip")}
+          </Button>
+        </View>
+      )}
 
       <Snackbar
         visible={arrivalNotices.length > 0}
@@ -771,7 +846,7 @@ export default function CarpoolDayOf({ navigation, route }) {
         action={{
           label: t2("carpoolDriver.close"),
           onPress: dismissArrivalNotice,
-          textColor: "#fff",
+          textColor: colors.white,
         }}
         style={{ backgroundColor: colors.primary }}
       >
@@ -786,6 +861,12 @@ export default function CarpoolDayOf({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footerNote: { fontSize: 13, textAlign: "center", marginBottom: 8 },
+  footerButton: { borderRadius: 14 },
+  riderText: { flex: 1 },
+  callButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  cashToCollect: { fontSize: 15, fontWeight: "600", marginTop: 6, marginBottom: 4 },
   screen: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center", padding: 32 },
   empty: { fontSize: 16, textAlign: "center" },
@@ -811,7 +892,7 @@ const styles = StyleSheet.create({
   // Large because it is read at a glance, through a windscreen, in a hurry.
   stopName: { fontSize: 26, fontWeight: "700", marginTop: 6 },
   graceRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
-  graceText: { fontSize: 17, fontWeight: "700", color: "#92400E" },
+  graceText: { fontSize: 17, fontWeight: "700" },
   section: { marginBottom: 20 },
   sectionLabel: {
     fontSize: 12,
@@ -834,11 +915,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   riderName: { flex: 1, fontSize: 17, fontWeight: "600" },
-  blockLink: { fontSize: 14, fontWeight: "600", color: "#B3261E" },
+  blockLink: { fontSize: 14, fontWeight: "600" },
   riderTo: { fontSize: 13 },
   riderActions: { flexDirection: "row", gap: 10, marginTop: 12 },
   aboardButton: { flex: 1, borderRadius: 10 },
-  noShowButton: { flex: 1, borderRadius: 10, borderColor: "#B3261E" },
+  noShowButton: { flex: 1, borderRadius: 10 },
   // Comfortably tappable without looking, which is the point at a roadside stop.
   riderButtonContent: { height: 50 },
   directionsButton: { alignSelf: "flex-start", marginBottom: 8 },
@@ -869,7 +950,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#EFF6FF",
     borderRadius: 10,
     padding: 12,
     marginTop: 8,

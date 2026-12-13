@@ -2,24 +2,21 @@ import { useState } from "react";
 import { useStore } from "_store";
 import { useApi } from "_api";
 
-// Owns the covoiturage driver's identity: signup, the OTP step, completing a
-// brand new profile, and logging out. Kept apart from useCarpool, which owns the
-// feature itself (cars, templates, trips) and is deliberately session-agnostic.
+// Owns the covoiturage driver's identity: sign-in, the SMS code step, a
+// forgotten PIN, completing a brand new profile, and logging out. Kept apart
+// from useCarpool, which owns the feature itself (cars, templates, trips).
 //
-// A signup response is stored right away, unverified — the same shape the ride
-// side already uses (drivers/save also hands back a token before verification,
-// and the app gates screens on `verified` rather than waiting to store the
-// session). Storing it immediately is also what lets every call from here on
-// use the normal getRequest wrapper: useApi() resolves the token for whichever
-// surface main.app currently is, so once this driver is in the store, the
-// standard call shape works with no special-casing.
+// Sign-in starts with the phone number. The provider answers "pin" (a driver
+// with a PIN, ride drivers included, signs in with number + PIN, no SMS) or
+// "sms" (a new or unconfirmed number gets a code). Until the PIN or the code is
+// accepted the app only holds a short-lived ticket, passed between screens as a
+// route param; nothing is stored. The session is stored once the provider hands
+// back an access token, which it only does after that proof.
 //
 // A human holds a ride session or a covoiturage session, never both — see the
-// note by SET_CARPOOL_DRIVER in store/types.js. The one precaution that needs
-// doing here rather than left to chance: if this device still has a ride driver
-// signed in when a covoiturage login succeeds, that ride session is taken
-// offline and cleared, exactly as a second, silent driver session would be if
-// nobody caught it.
+// note by SET_CARPOOL_DRIVER in store/types.js. If this device still has a ride
+// driver signed in when a covoiturage sign-in succeeds, that ride session is
+// taken offline and cleared.
 export default function useCarpoolAuth() {
   const getRequest = useApi();
   const [isLoading, setIsLoading] = useState(false);
@@ -51,53 +48,47 @@ export default function useCarpoolAuth() {
     removePartner();
   };
 
-  const signup = async (phoneNumber) => {
+  const post = async (endpoint, params) => {
     setIsLoading(true);
-    const result = await getRequest({
-      method: "POST",
-      endpoint: "carpool/signupDriver",
-      params: { phoneNumber },
-    }).catch((err) => ({ error: err }));
+    const result = await getRequest({ method: "POST", endpoint, params }).catch((err) => ({ error: err }));
     setIsLoading(false);
-
-    if (result?.success) setCarpoolDriver(result);
     return result;
   };
 
-  const verifyCode = async (code) => {
-    setIsLoading(true);
-    const result = await getRequest({
-      method: "POST",
-      endpoint: "auth/verifyAccount",
-      params: { code },
-    }).catch((err) => ({ error: err }));
-    setIsLoading(false);
-
-    if (result?.success) {
-      // The root decides Auth-stack vs Home purely from this session object —
-      // without recording verified here, a returning driver's needsProfile
-      // already being false would let the root skip this very step.
-      setCarpoolDriver({ ...carpoolDriver, verified: true });
-      await clearStaleRideSession();
-    }
+  const signIn = async (result) => {
+    if (!result?.success || !result.accessToken) return result;
+    setCarpoolDriver(result);
+    await clearStaleRideSession();
     return result;
   };
 
-  // Sends a fresh code to the same number. The server refuses within 30 s of the
-  // last one; the previous code stays valid next to the new one.
-  const resendCode = async () =>
-    getRequest({ method: "POST", endpoint: "auth/resend" }).catch((err) => ({ error: err }));
+  // { method: "pin" } or { method: "sms", ticket, resendAfterSeconds }
+  const start = (phoneNumber) => post("carpool/signupDriver", { phoneNumber });
 
-  const completeProfile = async ({ firstName, lastName, pin }) => {
+  const loginWithPin = async (phoneNumber, pin) => signIn(await post("carpool/loginDriver", { phoneNumber, pin }));
+
+  // Sign-in: returns the session (stored). Forgotten PIN: returns { resetTicket }.
+  const verifyCode = async (ticket, code) => signIn(await post("carpool/verifyDriverCode", { ticket, code }));
+
+  // A fresh code for the same step. The server refuses within 30 s of the last
+  // one; the previous code stays valid next to the new one.
+  const resendCode = (ticket) =>
+    getRequest({ method: "POST", endpoint: "carpool/resendDriverCode", params: { ticket } }).catch((err) => ({ error: err }));
+
+  const forgotPin = (phoneNumber) => post("carpool/forgotDriverPin", { phoneNumber });
+
+  const resetPin = async (resetTicket, pin) => signIn(await post("carpool/resetDriverPin", { resetTicket, pin }));
+
+  const completeProfile = async ({ firstName, lastName, pin, gender, referralCode }) => {
     setIsLoading(true);
     const result = await getRequest({
       method: "POST",
       endpoint: "carpool/completeDriverProfile",
-      params: { firstName, lastName, pin },
+      params: { firstName, lastName, pin, gender, ...(referralCode?.trim() && { referralCode: referralCode.trim() }) },
     }).catch((err) => ({ error: err }));
     setIsLoading(false);
 
-    if (result?.success) setCarpoolDriver({ ...carpoolDriver, firstName, lastName, needsProfile: false });
+    if (result?.success) setCarpoolDriver({ ...carpoolDriver, firstName, lastName, gender, needsProfile: false });
     return result;
   };
 
@@ -122,9 +113,12 @@ export default function useCarpoolAuth() {
     isLoading,
     actions: {
       loadSession: getCarpoolDriver,
-      signup,
+      start,
+      loginWithPin,
       verifyCode,
       resendCode,
+      forgotPin,
+      resetPin,
       completeProfile,
       refresh,
       logout,

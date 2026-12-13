@@ -17,11 +17,7 @@ export { default as CarpoolReportScene } from "./carpool/ReportProblem";
 export { default as CarpoolRateScene } from "./carpool/RateTrip";
 
 // FORM
-export { default as RegisterScene } from "./auth/register";
-export { default as LoginScene } from "./auth/login";
-export { default as ForgotPasswordScene } from "./auth/ForgotPassword";
-export { default as ResetPinScene } from "./auth/ForgotPassword/ResetPin";
-export { default as VerificationScene } from "./auth/Verification";
+export { default as SignUpScene } from "./auth/SignUp";
 
 // ACCOUNT
 export { default as AccountScene } from "./account";
@@ -29,6 +25,7 @@ export { default as ProfileScene } from "./account/Profile";
 export { default as RidesHistoryScene } from "./account/RidesHistory";
 export { default as RideDetailScene } from "./account/RideDetail";
 export { default as FeedbackScene } from "./account/Feedback";
+export { default as WalletScene } from "./account/Wallet";
 
 // ONGOARDING
 export { default as OnboardingScene } from "./onboarding";

@@ -1,5 +1,7 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
+  BackHandler,
   View,
   ScrollView,
   StyleSheet,
@@ -15,6 +17,7 @@ import * as Location from "expo-location";
 import { useCarpool, useTheme as useMamdooTheme } from "_hooks";
 import { darkMapStyle } from "_styles/mapStyles";
 import { t } from "_utils/lang";
+import { corridorColor } from "_utils/corridorColor";
 
 // A5: only Mamdoo's own pickup/dropoff points, on a map, as an alternative to
 // the list — the fastest way for a confident rider to recognise a corner they
@@ -22,7 +25,6 @@ import { t } from "_utils/lang";
 // sitting in the wrong place. Toggled, not a replacement: the searchable list
 // stays the default, since a corridor's 60+ stops are still easier to scan by
 // neighbourhood name for most riders most of the time.
-const CORRIDOR_COLORS = { red: "#C8322D", blue: "#2563A8", purple: "#6D4AA6" };
 
 // Board and exit are asked one at a time. Picking "where do you get on" first lets
 // the exit list be filtered to stops that come after it, so a rider can never
@@ -101,8 +103,7 @@ export default function PickStops({ navigation }) {
       .map(({ stop }) => stop);
   }, [here, options]);
 
-  const corridorColor =
-    CORRIDOR_COLORS[carpool.search.corridorCode] || colors.primary;
+  const pinColor = corridorColor(carpool.search.corridorCode, colors);
 
   // Fits every stop currently offered into view whenever the list changes —
   // switching phase (board → exit) or corridor shrinks or moves the set, and a
@@ -175,6 +176,18 @@ export default function PickStops({ navigation }) {
     navigation.goBack();
   };
 
+  // Android hardware back follows the on-screen back arrow: exit phase → board phase.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (phase !== "exit") return false;
+        onBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [phase])
+  );
+
   const StopRow = ({ stop, showHood }) => {
     const selected =
       phase === "board"
@@ -227,6 +240,7 @@ export default function PickStops({ navigation }) {
             : t("carpool.pickBoardSubtitle")
         }
         onBack={onBack}
+        onClose={() => navigation.navigate("CarpoolHome")}
       />
 
       <View style={styles.searchWrap}>
@@ -293,9 +307,11 @@ export default function PickStops({ navigation }) {
                   longitude: stop.location.coordinates[0],
                 }}
                 title={stop.name}
-                description={stop.neighbourhood || undefined}
-                pinColor={selected ? colors.primary : corridorColor}
-                onPress={() => onSelect(stop)}
+                // First tap shows the name; tapping the bubble chooses it, so a
+                // rider can look at pins without being sent to the next step.
+                description={[stop.neighbourhood, t("carpool.tapToChoose")].filter(Boolean).join(" · ")}
+                pinColor={selected ? colors.primary : pinColor}
+                onCalloutPress={() => onSelect(stop)}
               />
             );
           })}
@@ -309,6 +325,9 @@ export default function PickStops({ navigation }) {
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // The last results stay reachable above the keyboard while searching.
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={[
             styles.list,
             { paddingBottom: Math.max(insets.bottom + 16, 28) },

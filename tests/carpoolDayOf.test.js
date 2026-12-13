@@ -34,7 +34,10 @@ jest.mock("_atoms", () => {
 });
 jest.mock("_molecules", () => ({ ConductNote: () => null }));
 jest.mock("_organisms", () => ({ SosButton: () => null }));
-jest.mock("_utils/lang", () => ({ t2: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key) }));
+jest.mock("_utils/lang", () => {
+  const tr = (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key);
+  return { t: tr, t2: tr };
+});
 jest.mock("@expo/vector-icons/MaterialIcons", () => () => null);
 
 const DayOf = require("../src/scenes/carpoolDriver/DayOf").default;

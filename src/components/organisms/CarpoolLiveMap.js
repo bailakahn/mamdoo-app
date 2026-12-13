@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from "react";
+import { useTheme as usePaperTheme } from "react-native-paper";
 import { StyleSheet, View } from "react-native";
 import MapView, { PROVIDER_GOOGLE, Marker, MarkerAnimated, AnimatedRegion, Polyline } from "react-native-maps";
 import Icon from "@expo/vector-icons/MaterialIcons";
@@ -14,6 +15,7 @@ const GLIDE_MS = 2500;
 // and the car moving along it.
 export default function CarpoolLiveMap({ stopSequence = [], carFix, boardIndex, exitIndex, color }) {
   const theme = useTheme();
+  const { colors: paperColors } = usePaperTheme();
   const mapRef = useRef(null);
   const fittedRef = useRef(false);
 
@@ -63,13 +65,13 @@ export default function CarpoolLiveMap({ stopSequence = [], carFix, boardIndex, 
         {board && <Marker coordinate={board} pinColor={color} />}
         {exit && (
           <Marker coordinate={exit}>
-            <Icon name="flag" size={26} color="#374151" />
+            <Icon name="flag" size={26} color={paperColors.text} />
           </Marker>
         )}
         {carFix && (
           <MarkerAnimated coordinate={carCoordinate} anchor={{ x: 0.5, y: 0.5 }}>
             <View style={[styles.car, { backgroundColor: color }]}>
-              <Icon name="directions-car" size={18} color="#fff" />
+              <Icon name="directions-car" size={18} color={paperColors.white} />
             </View>
           </MarkerAnimated>
         )}

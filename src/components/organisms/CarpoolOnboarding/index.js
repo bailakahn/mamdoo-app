@@ -52,7 +52,7 @@ export default function CarpoolOnboarding({ slides, tr, skipLabel, nextLabel, do
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {item.title}
           </Text>
-          <Text style={styles.body}>{item.body}</Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>{item.body}</Text>
         </View>
       </View>
     );
@@ -92,7 +92,7 @@ export default function CarpoolOnboarding({ slides, tr, skipLabel, nextLabel, do
               style={[
                 styles.dot,
                 {
-                  backgroundColor: i === current ? colors.primary : "#D1D5DB",
+                  backgroundColor: i === current ? colors.primary : colors.inputBorder,
                   width: i === current ? 22 : 8,
                 },
               ]}
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   visual: { height: VISUAL_HEIGHT, justifyContent: "center", alignItems: "center" },
   textBlock: { marginTop: 20 },
   title: { fontSize: 24, fontWeight: "700", marginBottom: 10, lineHeight: 30 },
-  body: { fontSize: 15, color: "#9CA3AF", lineHeight: 23 },
+  body: { fontSize: 15, lineHeight: 23 },
   footer: { paddingHorizontal: 24, paddingTop: 8, gap: 16 },
   dots: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   dot: { height: 8, borderRadius: 4 },
