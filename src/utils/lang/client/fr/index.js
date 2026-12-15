@@ -170,8 +170,8 @@ export default {
       "Nous n'avons pas pu trouver de chauffeur. S'il vous plait veuillez reessayer encore!",
     accountBlocked:
       "Votre compte a été bloqué, Surement parceque vous avez annulé beaucoup de courses.",
-    noDriver: "Aucun motard n'a repondu",
-    contactDrivers: "Veuillez contacter un de nos motards proche de vous",
+    noDriver: "Aucun chauffeur n'a répondu",
+    contactDrivers: "Veuillez contacter un de nos chauffeurs proches de vous",
     firstName: "Prénom",
     seen: "Vu il y a",
     call: "Appeler",
@@ -225,15 +225,15 @@ export default {
     cancelConfirmCancel: "Non",
     confirmRideTitle: "Confirmer la demande",
     confirmRideContent:
-      "Veuillez ne pas faire de demande juste pour tester. Ceci a un impact négatif sur nos motards. Mamdoo vous remercie pour votre compréhension.",
+      "Veuillez ne pas faire de demande juste pour tester. Ceci a un impact négatif sur nos chauffeurs. Mamdoo vous remercie pour votre compréhension.",
     confirmRide: "Êtes vous prêt pour une course ?",
     rideWidenSearch:
       "Nous cherchons dans une zone plus élargie. Veuillez patienter.",
     rideFoundDrivers:
-      "L'un des motards à proximité devrait accepter votre demande sous peu.",
-    rideFoundExactDrivers: "Nous avons trouvé des motard(s) près de vous.",
+      "L'un des chauffeurs à proximité devrait accepter votre demande sous peu.",
+    rideFoundExactDrivers: "Nous avons trouvé des chauffeurs près de vous.",
     // rideFoundExactDrivers:
-    // "Nous avons trouvé %{drivers} motard(s) près de vous.",
+    // "Nous avons trouvé %{drivers} chauffeurs près de vous.",
     rideSendDrivers: "Voulez-vous confirmer ?",
     alertTitle: "Confirmer l'urgence?",
     alertDescription:
