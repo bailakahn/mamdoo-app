@@ -143,6 +143,10 @@ const images = {
   tuk: require("_assets/tuk.png"),
 };
 
+// The icon next to a driver's ride count matches their vehicle.
+const VEHICLE_ICONS = { bike: "two-wheeler", car: "directions-car", tuk: "electric-rickshaw" };
+const vehicleIcon = (driver) => VEHICLE_ICONS[driver?.cab?.cabType?.name] ?? "route";
+
 const LATITUDE_DELTA = 0.005;
 const LONGITUDE_DELTA = 0.005;
 const regex = /^([A-Za-z ]+)(?: \((le|la)\))?$/;
@@ -1394,7 +1398,7 @@ const DriverActivePanel = ({ ride, liveEta, driverIsNearby, insets, colors, them
                 )}
                 {driver.rideCount != null && (
                   <>
-                    <Icon name="two-wheeler" size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
+                    <Icon name={vehicleIcon(driver)} size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
                     <Text style={[driverCardStyles.metaText, isNewDriver ? { color: colors.primary, fontWeight: "600" } : {}]}>
                       {isNewDriver ? t("ride.newDriver") : String(driver.rideCount)}
                     </Text>
@@ -1524,7 +1528,7 @@ const DriverView = ({ ride, liveEta, driverIsNearby, onContentHeight }) => {
                 )}
                 {driver.rideCount != null && (
                   <>
-                    <Icon name="two-wheeler" size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
+                    <Icon name={vehicleIcon(driver)} size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
                     <Text style={[driverCardStyles.metaText, isNewDriver ? { color: colors.primary, fontWeight: "600" } : {}]}>
                       {isNewDriver ? t("ride.newDriver") : String(driver.rideCount)}
                     </Text>
@@ -1620,7 +1624,7 @@ const DriverArrivedView = ({ ride, onContentHeight }) => {
                 )}
                 {driver.rideCount != null && (
                   <>
-                    <Icon name="two-wheeler" size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
+                    <Icon name={vehicleIcon(driver)} size={12} color={isNewDriver ? colors.primary : "#9CA3AF"} />
                     <Text style={[driverCardStyles.metaText, isNewDriver ? { color: colors.primary, fontWeight: "600" } : {}]}>
                       {isNewDriver ? t("ride.newDriver") : String(driver.rideCount)}
                     </Text>

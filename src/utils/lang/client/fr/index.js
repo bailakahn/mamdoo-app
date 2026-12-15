@@ -260,7 +260,7 @@ export default {
     rideDisabledMessage:
       "Si vous voyez ce message trop souvent contactez-nous au",
     bike: "Information de la moto",
-    newDriver: "Nouveau motard",
+    newDriver: "Nouveau chauffeur",
     openMap: "Carte",
     doneAndGoHome: "Terminé",
     tripCompleted: "Course terminée !",
