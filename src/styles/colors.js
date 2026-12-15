@@ -54,6 +54,7 @@ export const colors = {
     corridorRed: "#C8322D",
     corridorBlue: "#2563A8",
     corridorPurple: "#6D4AA6",
+    deviceFrame: "#1F2937",
   },
   dark: {
     accent: "#25C0D2",
@@ -94,5 +95,6 @@ export const colors = {
     corridorRed: "#E0534E",
     corridorBlue: "#5B8FD6",
     corridorPurple: "#9A7BD1",
+    deviceFrame: "#3F3F46",
   },
 };

@@ -12,28 +12,34 @@ import { Text, useTheme } from "react-native-paper";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Button } from "_atoms";
 import { useApp } from "_hooks";
-import { t, lang } from "_utils/lang";
+import { t } from "_utils/lang";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+
+// The screens are 1080 × 2400 (9 : 20) captures of the app itself.
+const SCREEN_RATIO = 1080 / 2400;
+const PHONE_BEZEL = 6;
+const VISUAL_HEIGHT = SCREEN_HEIGHT * 0.6;
+const PHONE_HEIGHT = VISUAL_HEIGHT - 24;
 
 const VIDEO_SOURCE = "https://dwfhhymkzgxdd.cloudfront.net/videos/demos/demo.mp4";
 
 const SLIDES = [
   {
     key: "price",
-    image: lang === "fr" ? require("_assets/price-fr.png") : require("_assets/price.png"),
+    screen: require("_assets/onboarding-price.jpg"),
     titleKey: "main.onboardingPriceTitle",
     descKey: "main.onboardingPriceDescription",
   },
   {
     key: "destination",
-    image: require("_assets/destination.png"),
+    screen: require("_assets/onboarding-book.jpg"),
     titleKey: "main.onboardingDestinationTitle",
     descKey: "main.onboardingDestinationDescription",
   },
   {
     key: "track",
-    image: require("_assets/map-3.png"),
+    screen: require("_assets/onboarding-track.jpg"),
     titleKey: "main.onboardingTrackTitle",
     descKey: "main.onboardingTrackDescription",
   },
@@ -86,12 +92,10 @@ export default function Onboarding() {
             />
           </View>
         ) : (
-          <Image
-            source={item.image}
-            resizeMode="contain"
-            style={styles.image}
-            fadeDuration={0}
-          />
+          // A real screen of the app inside a simple phone frame.
+          <View style={[styles.phone, { backgroundColor: colors.deviceFrame, shadowColor: colors.black }]}>
+            <Image source={item.screen} resizeMode="cover" style={styles.screenImage} fadeDuration={0} />
+          </View>
         )}
       </View>
 
@@ -184,13 +188,24 @@ const styles = StyleSheet.create({
   },
 
   visual: {
-    height: SCREEN_HEIGHT * 0.44,
+    height: VISUAL_HEIGHT,
     justifyContent: "center",
     alignItems: "center",
   },
-  image: {
-    width: SCREEN_WIDTH * 0.78,
-    height: SCREEN_HEIGHT * 0.44,
+  phone: {
+    height: PHONE_HEIGHT,
+    width: PHONE_HEIGHT * SCREEN_RATIO + PHONE_BEZEL * 2,
+    padding: PHONE_BEZEL,
+    borderRadius: 30,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+  screenImage: {
+    flex: 1,
+    width: "100%",
+    borderRadius: 30 - PHONE_BEZEL,
   },
   videoWrap: {
     width: SCREEN_WIDTH * 0.72,
