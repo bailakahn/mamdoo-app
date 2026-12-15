@@ -316,4 +316,4 @@ The test is common sense: would a normal business show this to that person? If i
 - Business rules are enforced in `mamdoo-provider`. A rule that exists only in a UI does not exist.
 - Before showing a screen to the owner, ask: would a rider or driver in Conakry, on a mid-range Android phone, find this clear, respectful and easy? If not, it is not finished.
 - Work on `develop`. Commit or push only when the owner asks.
-- Every deploy step (migration, setting, env var, secret) goes into `deploy.md` at the workspace root.
+- Every deploy step (migration, setting, env var, secret) goes into `mamdoo-provider/docs/deploy.md`.
